@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>Raghdan Customer</title>
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest-customer.json">
+<link rel="icon" type="image/png" href="customer-192.png">
+<link rel="apple-touch-icon" href="customer-apple.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Raghdan Customer">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="application-name" content="Raghdan Customer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{--bg:#0b1220;--card:#121b2d;--card2:#17233a;--line:#24324d;--txt:#eef2f8;--mut:#8d9ab0;--acc:#10b981;--acc2:#6ee7b7;--ok:#22c55e;--bad:#ef4444;--warn:#f59e0b;--r:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--txt);font-family:Cairo,system-ui,sans-serif;font-size:15px}
+body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+button,input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.hidden{display:none!important}
+/* splash */
+#splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at 50% 30%,#1a2742,#0b1220 70%);z-index:100}
+.logo{width:78px;height:78px;border-radius:24px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:800;color:#0b1220;box-shadow:0 12px 40px -8px var(--acc)}
+.spin{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* header */
+header{position:sticky;top:0;z-index:20;background:rgba(11,18,32,.92);backdrop-filter:blur(14px);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}
+.hrow{display:flex;align-items:center;gap:12px}
+.hrow .logo{width:42px;height:42px;border-radius:13px;font-size:20px;box-shadow:none}
+.htitle{flex:1}.htitle b{display:block;font-size:17px;font-weight:800}.htitle small{color:var(--mut);font-size:12px}
+.rolebadge{font-size:11px;padding:3px 10px;border-radius:20px;background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc2);font-weight:700}
+.search{margin-top:10px;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:0 12px}
+.search input{flex:1;background:none;border:0;outline:0;padding:11px 0}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 16px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{white-space:nowrap;padding:7px 14px;border-radius:30px;background:var(--card);border:1px solid var(--line);color:var(--mut);font-weight:600;font-size:13px}
+.chip.on{background:var(--acc);color:#0b1220;border-color:var(--acc)}
+.notice{margin:10px 16px 0;padding:10px 14px;border-radius:14px;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 22%,transparent),transparent);border:1px solid color-mix(in srgb,var(--acc) 35%,transparent);font-size:13px}
+.upd{margin:10px 16px 0;font-size:12px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 4px rgba(34,197,94,.15)}
+.flash{animation:fl 1.2s ease 3}
+@keyframes fl{50%{background:color-mix(in srgb,var(--acc) 30%,transparent)}}
+main{padding:6px 16px 20px}
+.cathead{margin:18px 2px 8px;font-size:13px;color:var(--acc2);font-weight:700;display:flex;align-items:center;gap:8px}
+.cathead:after{content:"";flex:1;height:1px;background:var(--line)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(min-width:720px){.grid{grid-template-columns:repeat(4,1fr)}main{max-width:1100px;margin:auto}}
+.pc{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
+.ph{aspect-ratio:4/3;background:linear-gradient(135deg,#1b2742,#121b2d);background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;color:#3a4a6a;font-size:30px;font-weight:800;position:relative}
+.ph.has{font-size:0}
+.ph .pk{position:absolute;bottom:6px;right:6px;font-size:11px;background:rgba(11,18,32,.82);color:var(--txt);padding:2px 8px;border-radius:10px;font-weight:600}
+.pb{padding:9px 10px 10px;display:flex;flex-direction:column;gap:6px;flex:1}
+.pn{font-weight:700;font-size:13.5px;line-height:1.35;direction:ltr;text-align:right}
+.pr{display:flex;align-items:center;justify-content:space-between;margin-top:auto}
+.price{font-weight:800;color:var(--acc2);font-size:15px;direction:ltr}
+.price.na{color:var(--mut);font-size:12px}
+.add{width:34px;height:34px;border-radius:11px;background:var(--acc);color:#0b1220;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.step{display:flex;align-items:center;gap:2px;background:var(--card2);border-radius:11px;border:1px solid var(--line)}
+.step button{width:30px;height:32px;font-size:18px;font-weight:800;color:var(--acc2)}
+.step span{min-width:22px;text-align:center;font-weight:700}
+.empty{text-align:center;color:var(--mut);padding:50px 10px}
+.empty .ic{font-size:42px;margin-bottom:8px}
+/* nav */
+nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:rgba(14,22,38,.96);backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--mut);font-size:11.5px;font-weight:600;padding:6px 0;position:relative}
+nav button svg{width:23px;height:23px}
+nav button.on{color:var(--acc2)}
+.bdg{position:absolute;top:0;left:calc(50% - 22px);min-width:18px;height:18px;border-radius:9px;background:var(--bad);color:#fff;font-size:10.5px;display:flex;align-items:center;justify-content:center;padding:0 5px;font-weight:700}
+/* views */
+.view{display:none}.view.on{display:block}
+.box{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-top:12px}
+h2{font-size:19px;font-weight:800;margin:14px 2px 4px}
+.ci{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ci:last-child{border-bottom:0}
+.ci .th{width:58px;height:58px;border-radius:12px;flex-shrink:0}
+.ci .inf{flex:1;min-width:0}
+.ci .inf b{display:block;font-size:13.5px;direction:ltr;text-align:right}
+.ci .inf small{color:var(--mut);font-size:12px}
+.tot{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:800;padding-top:12px}
+.tot span:last-child{color:var(--acc2);direction:ltr}
+.btn{width:100%;padding:14px;border-radius:15px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#0b1220;font-weight:800;font-size:16px;margin-top:14px;box-shadow:0 10px 30px -12px var(--acc)}
+.btn:disabled{opacity:.5}
+.btn.ghost{background:var(--card2);color:var(--txt);box-shadow:none;border:1px solid var(--line)}
+.btn.wa{background:#22c55e;color:#04210f}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 2px 6px;font-weight:600}
+.inp{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:13px;padding:12px 14px;outline:0}
+.inp:focus{border-color:var(--acc)}
+textarea.inp{min-height:76px;resize:vertical}
+/* full screens */
+.screen{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:30px 22px;max-width:460px;margin:auto}
+.screen h1{font-size:24px;font-weight:800;margin-top:16px}
+.screen p{color:var(--mut);margin-top:6px;line-height:1.7}
+/* sheet */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;opacity:0;pointer-events:none;transition:.25s}
+.ov.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;background:var(--card);border-radius:24px 24px 0 0;max-height:92vh;overflow:auto;transform:translateY(105%);transition:.3s cubic-bezier(.2,.8,.2,1);padding:10px 18px calc(20px + env(safe-area-inset-bottom));max-width:720px;margin:auto}
+.sheet.on{transform:none}
+.grab{width:44px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 12px}
+.dimg{aspect-ratio:16/10;border-radius:16px;background:#1b2742 center/contain no-repeat;display:flex;align-items:center;justify-content:center;font-size:50px;color:#3a4a6a;font-weight:800}
+.dimg.has{font-size:0;background-color:#fff}
+.dname{font-size:20px;font-weight:800;margin-top:12px;direction:ltr;text-align:right}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.tag{font-size:12px;padding:3px 10px;border-radius:20px;background:var(--card2);border:1px solid var(--line);color:var(--mut)}
+.desc{margin-top:14px;line-height:1.85;white-space:pre-wrap;font-size:14px;background:var(--card2);border-radius:14px;padding:12px 14px;border:1px solid var(--line)}
+.desc b{color:var(--acc2);display:block;margin-bottom:4px}
+.drow{display:flex;align-items:center;justify-content:space-between;margin-top:16px}
+.drow .price{font-size:24px}
+.drow .step button{width:42px;height:42px;font-size:22px}
+.drow .step span{min-width:34px;font-size:17px}
+/* orders */
+.oc{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-top:10px}
+.oh{display:flex;justify-content:space-between;align-items:center}
+.st{font-size:12px;padding:3px 10px;border-radius:20px;font-weight:700}
+.st.new{background:rgba(59,130,246,.18);color:#93c5fd}.st.confirmed,.st.preparing{background:rgba(245,158,11,.18);color:#fcd34d}
+.st.delivering{background:rgba(168,85,247,.18);color:#d8b4fe}.st.done{background:rgba(34,197,94,.18);color:#86efac}.st.cancelled{background:rgba(239,68,68,.18);color:#fca5a5}
+.ol{font-size:13px;color:var(--mut);margin-top:8px;line-height:1.8;direction:ltr;text-align:right}
+.kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv:last-child{border:0}.kv span:first-child{color:var(--mut)}
+#toast{position:fixed;top:calc(14px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-150%);background:var(--card2);border:1px solid var(--acc);color:var(--txt);padding:11px 18px;border-radius:14px;z-index:200;transition:.35s;font-weight:600;font-size:14px;max-width:92vw;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#toast.on{transform:translate(-50%,0)}
+.ok-ic{width:84px;height:84px;border-radius:50%;background:rgba(34,197,94,.15);color:var(--ok);display:flex;align-items:center;justify-content:center;font-size:42px;margin:auto}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-top:18px}
+.seg button{flex:1;padding:10px;border-radius:11px;font-weight:700;color:var(--mut)}
+.seg button.on{background:var(--acc);color:#0b1220}
+.pw{display:flex;gap:6px}.pw .inp{flex:1}.pw button{padding:0 14px;border-radius:13px;background:var(--card2);border:1px solid var(--line);color:var(--mut);font-size:13px;font-weight:600}
+.forgot{display:block;text-align:center;margin-top:16px;color:var(--acc2);font-size:13.5px;font-weight:600;text-decoration:none}
+.lo{display:block;text-align:center;margin-top:14px;color:var(--mut);font-size:13px;text-decoration:underline;background:none}
+.chgd{font-size:11px;color:var(--warn);font-weight:700}
+.logo{overflow:hidden}.logo img{width:100%;height:100%;object-fit:cover;border-radius:inherit;border:3px solid var(--acc)}
+</style>
+</head>
+<body>
+<div id="splash"><div class="logo"><img src="data:image/jpeg;base64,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" alt=""></div><b style="font-size:20px">Raghdan Customer</b><div class="spin"></div><small id="splashMsg" style="color:var(--mut)"></small></div>
+
+<!-- تسجيل -->
+<div id="vRegister" class="hidden"><div class="screen">
+  <div class="logo"><img src="data:image/jpeg;base64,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" alt=""></div>
+  <h1 id="authTitle">أهلاً بك في مهندس رغدان</h1>
+  <p id="authSub">سجّل برقم هاتفك ورقم سري مرة واحدة — يبقى حسابك مسجّلاً ومعلوماتك محفوظة لكل طلباتك. جميع الأسعار بالدولار الأمريكي.</p>
+  <div class="seg" id="authSeg"><button id="tabLogin" class="on">تسجيل الدخول</button><button id="tabNew">حساب جديد</button></div>
+  <div id="fName"><label>الاسم الكامل *</label><input id="rName" class="inp" placeholder="مثال: علي حسين" autocomplete="name"></div>
+  <div id="fCred">
+    <label>رقم الهاتف *</label><input id="rPhone" class="inp" type="tel" inputmode="tel" placeholder="07xxxxxxxxx" dir="ltr" autocomplete="username">
+    <label>الرقم السري * <span style="font-weight:400">(6 أحرف أو أرقام على الأقل)</span></label>
+    <div class="pw"><input id="rPass" class="inp" type="password" dir="ltr" autocomplete="current-password"><button id="eye" type="button">إظهار</button></div>
+  </div>
+  <div id="fMore">
+    <div id="rShopWrap"><label>اسم المكتب / الشركة (اختياري)</label><input id="rShop" class="inp" placeholder="اسم المكتب أو المحل"></div>
+    <label>العنوان *</label><input id="rAddr" class="inp" placeholder="المحافظة - المنطقة - أقرب نقطة دالة">
+  </div>
+  <button class="btn" id="rBtn">دخول</button>
+  <a class="forgot" id="forgot" target="_blank">نسيت الرقم السري؟ تواصل مع رغدان عبر واتساب</a>
+  <button class="lo hidden" id="cancelComplete">تسجيل الخروج</button>
+</div></div>
+
+<!-- بانتظار الموافقة -->
+<div id="vPending" class="hidden"><div class="screen" style="text-align:center">
+  <div class="logo" style="margin:auto">⏳</div>
+  <h1>طلبك قيد المراجعة</h1>
+  <p>تم تسجيل حسابك كوكيل بنجاح. سيتم تفعيل حسابك وعرض أسعار الوكلاء فور موافقة مهندس رغدان. ستفتح الأسعار تلقائياً هنا دون الحاجة لإعادة الدخول.</p>
+  <div class="box" id="pendInfo" style="text-align:right"></div>
+  <a class="btn wa" id="pendWa" style="display:block;text-decoration:none;text-align:center" target="_blank">تواصل عبر واتساب</a>
+  <button class="lo" onclick="logout()">تسجيل الخروج</button>
+</div></div>
+
+<!-- محظور -->
+<div id="vBlocked" class="hidden"><div class="screen" style="text-align:center">
+  <div class="logo" style="margin:auto;background:var(--bad)">!</div>
+  <h1>الحساب موقوف</h1><p>تم إيقاف هذا الحساب. يرجى التواصل مع مهندس رغدان.</p><button class="lo" onclick="logout()">تسجيل الخروج</button>
+</div></div>
+
+<!-- التطبيق -->
+<div id="vMain" class="hidden">
+<header>
+  <div class="hrow">
+    <div class="logo"><img src="data:image/jpeg;base64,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" alt=""></div>
+    <div class="htitle"><b id="storeName">مهندس رغدان</b><small>مواد البناء والإنشاءات</small></div>
+    <span class="rolebadge">Customer</span>
+  </div>
+  <div class="search" id="searchBox"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="color:var(--mut)"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="ابحث عن مادة..."></div>
+</header>
+
+<section class="view on" id="tCat">
+  <div class="notice hidden" id="notice"></div>
+  <div class="upd" id="upd"><span class="dot"></span><span id="updTxt">جاري تحميل الأسعار...</span></div>
+  <div class="chips" id="chips"></div>
+  <main id="list"></main>
+</section>
+
+<section class="view" id="tCart"><main>
+  <h2>سلة المشتريات</h2>
+  <div id="cartBox"></div>
+</main></section>
+
+<section class="view" id="tOrders"><main>
+  <h2>طلباتي</h2>
+  <div id="ordersBox"></div>
+</main></section>
+
+<section class="view" id="tAcc"><main>
+  <h2>حسابي</h2>
+  <div class="box" id="accBox"></div>
+  <div class="box">
+    <label style="margin-top:0">الاسم</label><input id="aName" class="inp">
+    <label>رقم الهاتف (رقم الدخول)</label><input id="aPhone" class="inp" dir="ltr" readonly style="opacity:.7">
+    <div id="aShopWrap"><label>اسم المكتب / الشركة</label><input id="aShop" class="inp"></div>
+    <label>العنوان</label><input id="aAddr" class="inp">
+    <button class="btn" id="aSave">حفظ المعلومات</button>
+  </div>
+  <div class="box"><b>تغيير الرقم السري</b>
+    <label>الرقم السري الحالي</label><input id="pwOld" class="inp" type="password" dir="ltr" autocomplete="current-password">
+    <label>الرقم السري الجديد</label><input id="pwNew" class="inp" type="password" dir="ltr" autocomplete="new-password">
+    <button class="btn" id="pwBtn">تغيير الرقم السري</button></div>
+  <div class="box" id="contactBox"></div>
+  <button class="btn ghost" onclick="logout()">تسجيل الخروج</button>
+</main></section>
+
+<nav>
+  <button class="on" data-t="tCat"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>المواد</button>
+  <button data-t="tCart"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>السلة<span class="bdg hidden" id="cartBdg"></span></button>
+  <button data-t="tOrders"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 4h6M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/><path d="M8 11h8M8 15h5"/></svg>طلباتي<span class="bdg hidden" id="ordBdg"></span></button>
+  <button data-t="tAcc"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>حسابي</button>
+</nav>
+</div>
+
+<div class="ov" id="ov"></div>
+<div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div>
+<div id="toast"></div>
+
+<script>
+/* ======= إعدادات Firebase — الصق إعدادات مشروعك هنا (نفسها في البرامج الثلاثة) ======= */
+const firebaseConfig = {
+  apiKey: "AIzaSyDbJvWlcIFJaAQIlr46lDsNveko0eTS-3w",
+  authDomain: "raghdan-aff01.firebaseapp.com",
+  projectId: "raghdan-aff01",
+  storageBucket: "raghdan-aff01.firebasestorage.app",
+  messagingSenderId: "205554631670",
+  appId: "1:205554631670:web:86d709d02c05d5392b7dd7"
+};
+/* =================================================================================== */
+const ROLE='customer', IS_AGENT=ROLE==='agent';
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(), db=firebase.firestore();
+db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
+const $=s=>document.querySelector(s);
+const LS=k=>'rg_'+ROLE+'_'+k;
+const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(LS(k)));return v??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(LS(k),JSON.stringify(v))}catch(e){}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>'$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const STAT={new:'جديد',confirmed:'تم التأكيد',preparing:'قيد التجهيز',delivering:'قيد التوصيل',done:'مكتمل',cancelled:'ملغي'};
+const dt=t=>{const d=t?.toDate?t.toDate():(t?new Date(t):null);return d?d.toLocaleString('ar-IQ',{dateStyle:'medium',timeStyle:'short'}):'—'};
+const waNum=p=>{p=String(p||'').replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);if(p.startsWith('0'))p='964'+p.slice(1);return p};
+
+let uid=null, me=null, started=false, seen=false;
+let products=new Map(), aprices=new Map(), cart=load('cart',{}), sec='all', q='', settings={}, myOrders=[], changedIds=new Set();
+let firstP=true, firstA=true, firstMeta=true, lastMetaTs=null, ordSeen=load('ordSeen',{});
+
+function toast(m,ms=2800){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),ms)}
+function show(v){['#splash','#vRegister','#vPending','#vBlocked','#vMain'].forEach(s=>$(s).classList.add('hidden'));$(v).classList.remove('hidden')}
+function fatal(m){$('#splashMsg').textContent=m;$('.spin').style.display='none'}
+if(!IS_AGENT){$('#rShopWrap').classList.add('hidden');$('#aShopWrap').classList.add('hidden')}
+
+/* ---------- الدخول برقم الهاتف والرقم السري ---------- */
+const RG_WA='07708791931';
+const normPhone=p=>{p=String(p||'').replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);if(p.startsWith('964'))p='0'+p.slice(3);if(p&&!p.startsWith('0'))p='0'+p;return p};
+const phoneEmail=p=>(IS_AGENT?'a':'c')+normPhone(p)+'@raghdan.app';
+const emailPhone=e=>String(e||'').replace(/^[ac]/,'').split('@')[0];
+let mode='login', busy=false;
+function setMode(m){mode=m;
+  $('#tabLogin').classList.toggle('on',m==='login');$('#tabNew').classList.toggle('on',m==='new');
+  $('#authSeg').classList.toggle('hidden',m==='complete');
+  $('#fName').classList.toggle('hidden',m==='login');$('#fMore').classList.toggle('hidden',m==='login');
+  $('#fCred').classList.toggle('hidden',m==='complete');
+  $('#forgot').classList.toggle('hidden',m!=='login');$('#cancelComplete').classList.toggle('hidden',m!=='complete');
+  $('#rBtn').textContent=m==='login'?'دخول':m==='new'?'إنشاء الحساب':'إكمال التسجيل';
+  $('#authTitle').textContent=m==='complete'?'أكمل معلوماتك':'أهلاً بك في مهندس رغدان';
+  if(!IS_AGENT)$('#rShopWrap').classList.add('hidden');
+}
+$('#tabLogin').onclick=()=>setMode('login');$('#tabNew').onclick=()=>setMode('new');
+$('#eye').onclick=()=>{const i=$('#rPass');i.type=i.type==='password'?'text':'password';$('#eye').textContent=i.type==='password'?'إظهار':'إخفاء'};
+$('#cancelComplete').onclick=()=>logout();
+function updForgot(){const ph=normPhone($('#rPhone').value);$('#forgot').href=`https://wa.me/${waNum(RG_WA)}?text=${encodeURIComponent('السلام عليكم مهندس رغدان، نسيت الرقم السري لحسابي ('+(IS_AGENT?'وكيل':'زبون')+')'+(ph?' — رقمي: '+ph:''))}`}
+$('#rPhone').oninput=updForgot;updForgot();
+setMode('login');
+function logout(){auth.signOut().finally(()=>location.reload())}
+const ERR={'auth/email-already-in-use':'هذا الرقم مسجّل مسبقاً — اختر "تسجيل الدخول"','auth/invalid-credential':'رقم الهاتف أو الرقم السري غير صحيح','auth/invalid-login-credentials':'رقم الهاتف أو الرقم السري غير صحيح','auth/wrong-password':'الرقم السري غير صحيح','auth/user-not-found':'هذا الرقم غير مسجّل — اختر "حساب جديد"','auth/weak-password':'الرقم السري 6 أحرف أو أرقام على الأقل','auth/too-many-requests':'محاولات كثيرة، انتظر قليلاً ثم حاول','auth/network-request-failed':'تأكد من اتصال الإنترنت','auth/operation-not-allowed':'طريقة الدخول غير مفعّلة في Firebase (Email/Password)'};
+const errMsg=e=>ERR[e&&e.code]||('حدث خطأ: '+((e&&e.code)||e));
+
+auth.onAuthStateChanged(u=>{
+  if(!u||u.isAnonymous){if(u)auth.signOut();show('#vRegister');return}
+  uid=u.uid;
+  db.collection('users').doc(uid).onSnapshot(s=>{
+    if(!s.exists){if(busy)return;setMode('complete');show('#vRegister');return}
+    me=s.data();
+    if(!seen){seen=true;s.ref.update({lastSeen:TS()}).catch(()=>{})}
+    if(me.status==='blocked'){show('#vBlocked');return}
+    if(IS_AGENT&&me.status!=='approved'){showPending();return}
+    show('#vMain');fillAcc();startData();
+  },e=>{show('#vRegister');toast('خطأ في الصلاحيات: '+e.code)});
+});
+async function saveProfile(p,pw){
+  const u=auth.currentUser;
+  await db.collection('users').doc(u.uid).set({role:ROLE,status:IS_AGENT?'pending':'active',name:p.name,phone:p.phone,address:p.address,shop:p.shop||'',createdAt:TS(),lastSeen:TS(),device:navigator.userAgent.slice(0,140)});
+  if(pw)await db.collection('secrets').doc(u.uid).set({pw,phone:p.phone,role:ROLE,name:p.name,updatedAt:TS()});
+}
+$('#rBtn').onclick=async()=>{
+  const phone=normPhone($('#rPhone').value),pw=$('#rPass').value;
+  const p={name:$('#rName').value.trim(),phone,address:$('#rAddr').value.trim(),shop:$('#rShop').value.trim()};
+  if(mode!=='complete'){if(phone.length!==11)return toast('اكتب رقم الهاتف كاملاً (11 رقم)');if(pw.length<6)return toast('الرقم السري 6 أحرف أو أرقام على الأقل')}
+  if(mode!=='login'){if(p.name.length<3)return toast('اكتب الاسم الكامل');if(!p.address)return toast('اكتب العنوان');if(IS_AGENT&&!p.shop)return toast('اكتب اسم المكتب أو الشركة')}
+  const b=$('#rBtn'),t=b.textContent;b.disabled=true;b.textContent='جاري...';busy=true;
+  try{
+    if(mode==='login')await auth.signInWithEmailAndPassword(phoneEmail(phone),pw);
+    else if(mode==='new'){await auth.createUserWithEmailAndPassword(phoneEmail(phone),pw);await saveProfile(p,pw)}
+    else{p.phone=emailPhone(auth.currentUser.email);await saveProfile(p,null)}
+  }catch(e){toast(errMsg(e),4000)}
+  busy=false;b.disabled=false;b.textContent=t;
+  if(mode==='login'&&auth.currentUser){const s=await db.collection('users').doc(auth.currentUser.uid).get().catch(()=>null);if(s&&!s.exists){setMode('complete');show('#vRegister')}}
+};
+$('#pwBtn').onclick=async()=>{const o=$('#pwOld').value,n=$('#pwNew').value;if(!o)return toast('اكتب الرقم السري الحالي');if(n.length<6)return toast('الرقم السري الجديد 6 أحرف على الأقل');
+  const b=$('#pwBtn');b.disabled=true;
+  try{const u=auth.currentUser;await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,o));await u.updatePassword(n);
+    await db.collection('secrets').doc(u.uid).set({pw:n,phone:me.phone,role:ROLE,name:me.name,updatedAt:TS()});
+    $('#pwOld').value=$('#pwNew').value='';toast('✓ تم تغيير الرقم السري')}catch(e){toast(errMsg(e))}
+  b.disabled=false};
+function showPending(){
+  show('#vPending');
+  $('#pendInfo').innerHTML=`<div class="kv"><span>الاسم</span><b>${esc(me.name)}</b></div><div class="kv"><span>المكتب</span><b>${esc(me.shop)}</b></div><div class="kv"><span>الهاتف</span><b dir="ltr">${esc(me.phone)}</b></div>`;
+  db.collection('settings').doc('app').get().then(s=>{const w=s.data()?.whatsapp||'07708791931';const a=$('#pendWa');if(w){a.href=`https://wa.me/${waNum(w)}?text=${encodeURIComponent('السلام عليكم، سجّلت كوكيل باسم '+me.name+' ('+me.shop+') وأرجو تفعيل حسابي')}`}else a.classList.add('hidden')}).catch(()=>$('#pendWa').classList.add('hidden'));
+}
+
+/* ---------- البيانات الحية ---------- */
+function priceOf(id){if(IS_AGENT){const v=aprices.get(id);return v==null?null:v}const p=products.get(id);return p&&p.priceCustomer!=null?p.priceCustomer:null}
+let chgTimer=null,chgCount=0,chgInCart=0;
+function noteChange(id){chgCount++;changedIds.add(id);if(cart[id])chgInCart++;clearTimeout(chgTimer);chgTimer=setTimeout(()=>{toast(`🔔 تم تحديث أسعار ${chgCount} مادة`+(chgInCart?` — منها ${chgInCart} في سلتك`:''),4500);chgCount=0;chgInCart=0;try{navigator.vibrate&&navigator.vibrate([80,40,80])}catch(e){}},700)}
+
+function startData(){
+  if(started)return;started=true;
+  db.collection('settings').doc('app').onSnapshot(s=>{settings=s.data()||{};if(!settings.whatsapp)settings.whatsapp='07708791931';
+    $('#storeName').textContent=settings.storeName||'مهندس رغدان';
+    const n=$('#notice');if(settings.notice){n.textContent=settings.notice;n.classList.remove('hidden')}else n.classList.add('hidden');
+    renderContact();
+  },()=>{});
+  db.collection('meta').doc('prices').onSnapshot(s=>{const m=s.data();if(!m?.updatedAt)return;
+    $('#updTxt').textContent='آخر تحديث للأسعار: '+dt(m.updatedAt);
+    const k=m.updatedAt.toMillis?m.updatedAt.toMillis():0;
+    if(!firstMeta&&lastMetaTs!==k){$('#upd').classList.remove('flash');void $('#upd').offsetWidth;$('#upd').classList.add('flash')}
+    firstMeta=false;lastMetaTs=k;
+  },()=>{});
+  db.collection('products').onSnapshot(s=>{
+    s.docChanges().forEach(c=>{const d=c.doc.data();const id=c.doc.id;
+      if(c.type==='removed'){products.delete(id);return}
+      const old=products.get(id);
+      if(!firstP&&!IS_AGENT&&old&&old.priceCustomer!==d.priceCustomer)noteChange(id);
+      products.set(id,d);
+    });
+    firstP=false;renderAll();
+  },e=>toast('خطأ تحميل المواد: '+e.code));
+  if(IS_AGENT){
+    db.collection('agentPrices').onSnapshot(s=>{
+      s.docChanges().forEach(c=>{const id=c.doc.id;if(c.type==='removed'){aprices.delete(id);return}
+        const v=c.doc.data().price;const old=aprices.get(id);
+        if(!firstA&&old!==undefined&&old!==v)noteChange(id);
+        aprices.set(id,v??null);});
+      firstA=false;renderAll();
+    },e=>{});
+  }
+  db.collection('orders').where('uid','==',uid).onSnapshot(s=>{
+    s.docChanges().forEach(c=>{if(c.type==='modified'){const o=c.doc.data();toast(`📦 طلبك رقم ${o.no||''}: ${STAT[o.status]||o.status}`,4000)}});
+    myOrders=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||Date.now())-(a.createdAt?.toMillis?.()||Date.now()));
+    renderOrders();
+  },()=>{});
+}
+
+/* ---------- الصور (تحميل كسول مع ذاكرة) ---------- */
+const imgCache=new Map();
+async function getImg(id,v){const k=id+'_'+v;if(imgCache.has(k))return imgCache.get(k);const pr=db.collection('productImages').doc(id).get().then(s=>s.exists?s.data().d:null).catch(()=>null);imgCache.set(k,pr);return pr}
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){io.unobserve(e.target);paintImg(e.target)}}),{rootMargin:'300px'});
+async function paintImg(el){const d=await getImg(el.dataset.id,el.dataset.v);if(d){el.style.backgroundImage=`url("${d}")`;el.classList.add('has')}}
+function observeImgs(root){root.querySelectorAll('[data-v]').forEach(el=>{if(el.dataset.v&&el.dataset.v!=='0')io.observe(el)})}
+const initials=n=>esc(String(n||'?').trim().slice(0,2).toUpperCase());
+
+/* ---------- عرض المواد ---------- */
+function visible(){return [...products.entries()].filter(([id,p])=>p.active!==false).sort((a,b)=>(a[1].order??1e9)-(b[1].order??1e9))}
+function renderChips(){
+  const secs=[];visible().forEach(([,p])=>{const s=p.section||'أخرى';if(!secs.includes(s))secs.push(s)});
+  if(sec!=='all'&&!secs.includes(sec))sec='all';
+  $('#chips').innerHTML=['all',...secs].map(s=>`<button class="chip ${s===sec?'on':''}" data-s="${esc(s)}">${s==='all'?'الكل':esc(s)}</button>`).join('');
+}
+$('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;sec=b.dataset.s;renderChips();renderList();window.scrollTo({top:0,behavior:'smooth'})};
+$('#q').oninput=e=>{q=e.target.value.trim().toLowerCase();renderList()};
+function stepHTML(id){const n=cart[id]||0;return n?`<div class="step"><button data-inc="${id}">+</button><span>${n}</span><button data-dec="${id}">−</button></div>`:`<button class="add" data-inc="${id}">+</button>`}
+function cardHTML(id,p){const pr=priceOf(id);
+  return `<div class="pc" data-open="${id}"><div class="ph" data-id="${id}" data-v="${p.imgV||0}">${initials(p.name)}${p.packing?`<span class="pk">${esc(p.packing)}</span>`:''}</div>
+  <div class="pb"><div class="pn">${esc(p.name)}</div>${changedIds.has(id)?'<span class="chgd">● سعر محدَّث</span>':''}
+  <div class="pr">${pr!=null?`<span class="price">${fmt(pr)}</span>`:'<span class="price na">السعر عند الطلب</span>'}<span data-stop>${pr!=null?stepHTML(id):''}</span></div></div></div>`}
+function renderList(){
+  let items=visible();
+  if(sec!=='all')items=items.filter(([,p])=>(p.section||'أخرى')===sec);
+  if(q)items=items.filter(([,p])=>(p.name+' '+(p.packing||'')+' '+(p.category||'')+' '+(p.section||'')).toLowerCase().includes(q));
+  if(!items.length){$('#list').innerHTML=`<div class="empty"><div class="ic">📦</div>${products.size?'لا توجد نتائج':'لا توجد مواد بعد'}</div>`;return}
+  let html='',cur=null,open=false;
+  items.forEach(([id,p])=>{const h=(sec==='all'&&p.section&&p.section!==p.category?p.section+' › ':'')+(p.category||p.section||'أخرى');
+    if(h!==cur){if(open)html+='</div>';html+=`<div class="cathead">${esc(h)}</div><div class="grid">`;cur=h;open=true}
+    html+=cardHTML(id,p)});
+  if(open)html+='</div>';
+  $('#list').innerHTML=html;observeImgs($('#list'));
+}
+function renderAll(){renderChips();renderList();renderCart();updBadge();if($('#sheet').classList.contains('on')&&$('#sheet').dataset.pid)openProduct($('#sheet').dataset.pid,true)}
+
+/* ---------- السلة ---------- */
+function setQty(id,n){if(n<=0)delete cart[id];else cart[id]=Math.min(n,9999);save('cart',cart);updBadge();renderList();renderCart();if($('#sheet').dataset.pid===id)openProduct(id,true)}
+document.addEventListener('click',e=>{
+  const inc=e.target.closest('[data-inc]'),dec=e.target.closest('[data-dec]'),del=e.target.closest('[data-del]');
+  if(inc){e.stopPropagation();const id=inc.dataset.inc;if(!cart[id])toast('✓ أضيفت للسلة',1200);setQty(id,(cart[id]||0)+1);return}
+  if(dec){e.stopPropagation();setQty(dec.dataset.dec,(cart[dec.dataset.dec]||0)-1);return}
+  if(del){e.stopPropagation();setQty(del.dataset.del,0);return}
+  const op=e.target.closest('[data-open]');if(op&&!e.target.closest('[data-stop]'))openProduct(op.dataset.open);
+});
+function cartLines(){return Object.entries(cart).map(([id,qty])=>{const p=products.get(id);const pr=priceOf(id);return{id,qty,p,pr,ok:!!p&&p.active!==false&&pr!=null}})}
+function updBadge(){const n=Object.values(cart).reduce((a,b)=>a+b,0);const b=$('#cartBdg');b.textContent=n;b.classList.toggle('hidden',!n)}
+function renderCart(){
+  const L=cartLines();
+  if(!L.length){$('#cartBox').innerHTML=`<div class="empty"><div class="ic">🛒</div>السلة فارغة<br><button class="btn ghost" style="width:auto;padding:10px 22px" onclick="go('tCat')">تصفّح المواد</button></div>`;return}
+  let tot=0;
+  const rows=L.map(l=>{if(l.ok)tot+=l.pr*l.qty;
+    return `<div class="ci"><div class="ph th" data-id="${l.id}" data-v="${l.p?.imgV||0}" style="font-size:16px">${initials(l.p?.name)}</div>
+    <div class="inf"><b>${esc(l.p?.name||'مادة محذوفة')}</b><small>${esc(l.p?.packing||'')} ${l.ok?'· '+fmt(l.pr):'· <span style="color:var(--bad)">غير متوفرة حالياً</span>'}</small>${changedIds.has(l.id)?'<div class="chgd">● تغيّر السعر — تم التحديث تلقائياً</div>':''}
+    ${l.ok?`<div style="font-weight:800;color:var(--acc2);direction:ltr;text-align:right;margin-top:2px">${fmt(l.pr*l.qty)}</div>`:''}</div>
+    ${l.ok?`<div class="step"><button data-inc="${l.id}">+</button><span>${l.qty}</span><button data-dec="${l.id}">−</button></div>`:`<button class="tag" data-del="${l.id}">حذف</button>`}</div>`}).join('');
+  $('#cartBox').innerHTML=`<div class="box">${rows}<div class="tot"><span>المجموع</span><span>${fmt(tot)}</span></div><small style="color:var(--mut)">جميع الأسعار بالدولار الأمريكي وتتحدّث تلقائياً</small></div>
+  <button class="btn" id="checkout">إتمام الطلب</button><button class="btn ghost" id="clearCart">تفريغ السلة</button>`;
+  observeImgs($('#cartBox'));
+  $('#checkout').onclick=openCheckout;
+  $('#clearCart').onclick=()=>{if(confirm('تفريغ السلة؟')){cart={};save('cart',cart);renderAll()}};
+}
+
+/* ---------- تفاصيل المادة ---------- */
+function openSheet(){$('#ov').classList.add('on');$('#sheet').classList.add('on')}
+function closeSheet(){$('#ov').classList.remove('on');$('#sheet').classList.remove('on');$('#sheet').dataset.pid=''}
+$('#ov').onclick=closeSheet;
+async function openProduct(id,refresh){
+  const p=products.get(id);if(!p)return closeSheet();const pr=priceOf(id);
+  $('#sheet').dataset.pid=id;
+  $('#sheetBody').innerHTML=`<div class="dimg" id="dimg">${initials(p.name)}</div>
+  <div class="dname">${esc(p.name)}</div>
+  <div class="tags">${p.packing?`<span class="tag">📦 ${esc(p.packing)}</span>`:''}${p.section?`<span class="tag">${esc(p.section)}</span>`:''}${p.category&&p.category!==p.section?`<span class="tag">${esc(p.category)}</span>`:''}</div>
+  ${p.description?`<div class="desc"><b>الوظائف والاستخدامات</b>${esc(p.description)}</div>`:''}
+  <div class="drow">${pr!=null?`<span class="price">${fmt(pr)}</span>`:'<span class="price na">السعر عند الطلب</span>'}${pr!=null?`<div class="step"><button data-inc="${id}">+</button><span>${cart[id]||0}</span><button data-dec="${id}">−</button></div>`:''}</div>
+  ${pr!=null?`<button class="btn" onclick="${cart[id]?"closeSheet();go('tCart')":`setQty('${id}',1);toast('✓ أضيفت للسلة',1200)`}">${cart[id]?'الذهاب للسلة':'إضافة إلى السلة'}</button>`:''}`;
+  if(!refresh)openSheet();
+  if(p.imgV){const d=await getImg(id,p.imgV);const el=$('#dimg');if(d&&el){el.style.backgroundImage=`url("${d}")`;el.classList.add('has')}}
+}
+
+/* ---------- إتمام الطلب ---------- */
+function openCheckout(){
+  const L=cartLines().filter(l=>l.ok);if(!L.length)return toast('لا توجد مواد متوفرة في السلة');
+  const tot=L.reduce((a,l)=>a+l.pr*l.qty,0);
+  $('#sheet').dataset.pid='';
+  $('#sheetBody').innerHTML=`<h2 style="margin-top:0">تأكيد الطلب</h2>
+  <small style="color:var(--mut)">معلوماتك محفوظة — عدّلها إذا تغيّرت</small>
+  <label>الاسم *</label><input id="cName" class="inp" value="${esc(me.name)}">
+  <label>رقم الهاتف *</label><input id="cPhone" class="inp" dir="ltr" inputmode="tel" value="${esc(me.phone)}">
+  ${IS_AGENT?`<label>اسم المكتب / الشركة</label><input id="cShop" class="inp" value="${esc(me.shop||'')}">`:''}
+  <label>العنوان *</label><input id="cAddr" class="inp" value="${esc(me.address)}">
+  <label>ملاحظات (اختياري)</label><textarea id="cNotes" class="inp" placeholder="موعد التسليم، تفاصيل إضافية..."></textarea>
+  <div class="box"><div class="kv"><span>عدد المواد</span><b>${L.length}</b></div><div class="kv"><span>عدد القطع</span><b>${L.reduce((a,l)=>a+l.qty,0)}</b></div><div class="tot"><span>المجموع</span><span>${fmt(tot)}</span></div></div>
+  <button class="btn" id="send">إرسال الطلب</button>`;
+  openSheet();
+  $('#send').onclick=sendOrder;
+}
+async function sendOrder(){
+  const name=$('#cName').value.trim(),phone=$('#cPhone').value.trim(),address=$('#cAddr').value.trim(),notes=$('#cNotes').value.trim(),shop=IS_AGENT?$('#cShop').value.trim():'';
+  if(name.length<3||phone.replace(/\D/g,'').length<10||!address)return toast('أكمل الاسم والهاتف والعنوان');
+  const L=cartLines().filter(l=>l.ok);if(!L.length)return;
+  const items=L.map(l=>({id:l.id,name:l.p.name,packing:l.p.packing||'',qty:l.qty,price:l.pr,total:+(l.pr*l.qty).toFixed(2)}));
+  const total=+items.reduce((a,i)=>a+i.total,0).toFixed(2);
+  const no=String(Date.now()).slice(-6);
+  const b=$('#send');b.disabled=true;b.textContent='جاري الإرسال...';
+  try{
+    const upd={name,address};if(IS_AGENT)upd.shop=shop;
+    await db.collection('users').doc(uid).update(upd);
+        await db.collection('orders').add({uid,role:ROLE,no,name,phone,address,shop,notes,items,total,count:items.length,status:'new',createdAt:TS()});
+    cart={};save('cart',cart);changedIds.clear();renderAll();
+    const wa=settings.whatsapp?`https://wa.me/${waNum(settings.whatsapp)}?text=${encodeURIComponent(`طلب جديد رقم ${no}\n${name} - ${phone}\n`+items.map(i=>`• ${i.name} (${i.packing}) × ${i.qty} = ${fmt(i.total)}`).join('\n')+`\nالمجموع: ${fmt(total)}`)}`:'';
+    $('#sheetBody').innerHTML=`<div style="text-align:center;padding:20px 0"><div class="ok-ic">✓</div><h2>تم إرسال طلبك</h2><p style="color:var(--mut);margin-top:6px">رقم الطلب <b style="color:var(--acc2)">${no}</b><br>سيتواصل معك مهندس رغدان قريباً، ويمكنك متابعة حالة الطلب من "طلباتي".</p>
+    ${wa?`<a class="btn wa" style="display:block;text-decoration:none" href="${wa}" target="_blank">إرسال نسخة عبر واتساب (اختياري)</a>`:''}
+    <button class="btn ghost" onclick="closeSheet();go('tOrders')">متابعة الطلب</button></div>`;
+  }catch(e){toast('تعذّر الإرسال: '+(e.code||e.message));b.disabled=false;b.textContent='إرسال الطلب'}
+}
+
+/* ---------- طلباتي ---------- */
+function renderOrders(){
+  const box=$('#ordersBox');
+  const unseen=myOrders.filter(o=>o.status!=='new'&&ordSeen[o.id]!==o.status).length;
+  const bd=$('#ordBdg');bd.textContent=unseen;bd.classList.toggle('hidden',!unseen);
+  if(!myOrders.length){box.innerHTML='<div class="empty"><div class="ic">🧾</div>لا توجد طلبات بعد</div>';return}
+  box.innerHTML=myOrders.map(o=>`<div class="oc"><div class="oh"><b>طلب #${esc(o.no||o.id.slice(0,6))}</b><span class="st ${o.status}">${STAT[o.status]||o.status}</span></div>
+  <small style="color:var(--mut)">${dt(o.createdAt)}</small>
+  <div class="ol">${(o.items||[]).map(i=>`${esc(i.name)} (${esc(i.packing)}) × ${i.qty} — ${fmt(i.total)}`).join('<br>')}</div>
+  <div class="tot" style="font-size:15px"><span>المجموع</span><span>${fmt(o.total)}</span></div>${o.adminNote?`<div class="notice" style="margin:10px 0 0">${esc(o.adminNote)}</div>`:''}</div>`).join('');
+}
+
+/* ---------- الحساب ---------- */
+function fillAcc(){
+  $('#aName').value=me.name||'';$('#aPhone').value=me.phone||'';$('#aAddr').value=me.address||'';$('#aShop').value=me.shop||'';
+  $('#accBox').innerHTML=`<div class="kv"><span>نوع الحساب</span><b>${IS_AGENT?'وكيل معتمد':'زبون'}</b></div><div class="kv"><span>تاريخ التسجيل</span><b>${dt(me.createdAt)}</b></div><div class="kv"><span>عدد طلباتي</span><b>${myOrders.length}</b></div>`;
+}
+$('#aSave').onclick=async()=>{const u={name:$('#aName').value.trim(),address:$('#aAddr').value.trim()};if(IS_AGENT)u.shop=$('#aShop').value.trim();
+  if(u.name.length<3||!u.address)return toast('أكمل المعلومات');
+  try{await db.collection('users').doc(uid).update(u);toast('✓ تم الحفظ')}catch(e){toast('تعذّر الحفظ')}};
+function renderContact(){const w=settings.whatsapp;$('#contactBox').innerHTML=w?`<b>تواصل مع مهندس رغدان</b><a class="btn wa" style="display:block;text-decoration:none;text-align:center" href="https://wa.me/${waNum(w)}" target="_blank">واتساب</a><a class="btn ghost" style="display:block;text-decoration:none;text-align:center" href="tel:${esc(w)}">اتصال</a>`:'<small style="color:var(--mut)">مهندس رغدان — جميع الأسعار بالدولار الأمريكي</small>'}
+
+/* ---------- التنقل ---------- */
+function go(t){document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===t));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  $('#searchBox').classList.toggle('hidden',t!=='tCat');window.scrollTo(0,0);
+  if(t==='tOrders'){myOrders.forEach(o=>ordSeen[o.id]=o.status);save('ordSeen',ordSeen);renderOrders()}
+  if(t==='tAcc')fillAcc();if(t==='tCart'){renderCart()}}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+</script>
+
+<div id="inst" class="hidden" style="position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--acc);border-radius:16px;padding:10px 12px;box-shadow:0 12px 40px rgba(0,0,0,.5);max-width:520px;margin:auto">
+  <img src="customer-192.png" alt="" style="width:44px;height:44px;border-radius:12px">
+  <div style="flex:1;min-width:0"><b style="display:block;font-size:14px">ثبّت تطبيق Raghdan Customer</b><small id="instTxt" style="color:var(--mut);font-size:12px">يفتح مثل التطبيق من الشاشة الرئيسية</small></div>
+  <button id="instBtn" style="background:var(--acc);color:#0b1220;font-weight:800;padding:8px 14px;border-radius:11px">تثبيت</button>
+  <button id="instX" style="color:var(--mut);font-size:20px;padding:0 4px">×</button>
+</div>
+<script>
+if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
+(function(){try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone||localStorage.getItem('rg_inst_x'))return}catch(e){}
+ const b=document.getElementById('inst');let dp=null;const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;b.classList.remove('hidden')});
+ if(ios){document.getElementById('instTxt').textContent='اضغط زر المشاركة ثم "إضافة إلى الشاشة الرئيسية"';document.getElementById('instBtn').style.display='none';setTimeout(()=>b.classList.remove('hidden'),3000)}
+ document.getElementById('instBtn').onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;b.classList.add('hidden')};
+ document.getElementById('instX').onclick=()=>{b.classList.add('hidden');try{localStorage.setItem('rg_inst_x','1')}catch(e){}};
+})();
+</script>
+</body>
+</html>
