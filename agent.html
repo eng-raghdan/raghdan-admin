@@ -167,13 +167,13 @@ textarea.inp{min-height:76px;resize:vertical}
   <p>تم تسجيل حسابك كوكيل بنجاح. سيتم تفعيل حسابك وعرض أسعار الوكلاء فور موافقة مهندس رغدان. ستفتح الأسعار تلقائياً هنا دون الحاجة لإعادة الدخول.</p>
   <div class="box" id="pendInfo" style="text-align:right"></div>
   <a class="btn wa" id="pendWa" style="display:block;text-decoration:none;text-align:center" target="_blank">تواصل عبر واتساب</a>
-  <button class="lo" onclick="logout()">تسجيل الخروج</button>
+  <button class="lo" onclick="askLogout()">تسجيل الخروج</button>
 </div></div>
 
 <!-- محظور -->
 <div id="vBlocked" class="hidden"><div class="screen" style="text-align:center">
   <div class="logo" style="margin:auto;background:var(--bad)">!</div>
-  <h1>الحساب موقوف</h1><p>تم إيقاف هذا الحساب. يرجى التواصل مع مهندس رغدان.</p><button class="lo" onclick="logout()">تسجيل الخروج</button>
+  <h1>الحساب موقوف</h1><p>تم إيقاف هذا الحساب. يرجى التواصل مع مهندس رغدان.</p><button class="lo" onclick="askLogout()">تسجيل الخروج</button>
 </div></div>
 
 <!-- التطبيق -->
@@ -219,7 +219,7 @@ textarea.inp{min-height:76px;resize:vertical}
     <label>الرقم السري الجديد</label><input id="pwNew" class="inp" type="password" dir="ltr" autocomplete="new-password">
     <button class="btn" id="pwBtn">تغيير الرقم السري</button></div>
   <div class="box" id="contactBox"></div>
-  <button class="btn ghost" onclick="logout()">تسجيل الخروج</button>
+  <button class="btn ghost" onclick="askLogout()">تسجيل الخروج</button>
 </main></section>
 
 <nav>
@@ -246,8 +246,9 @@ const firebaseConfig = {
 };
 /* =================================================================================== */
 const ROLE='agent', IS_AGENT=ROLE==='agent';
-firebase.initializeApp(firebaseConfig);
-const auth=firebase.auth(), db=firebase.firestore();
+/* جلسة دخول منفصلة لكل تطبيق حتى لا يتداخل الأدمن والزبون والوكيل */
+const fbApp=firebase.initializeApp(firebaseConfig,ROLE);
+const auth=fbApp.auth(), db=fbApp.firestore();
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
 const $=s=>document.querySelector(s);
@@ -291,12 +292,14 @@ $('#cancelComplete').onclick=()=>logout();
 function updForgot(){const ph=normPhone($('#rPhone').value);$('#forgot').href=`https://wa.me/${waNum(RG_WA)}?text=${encodeURIComponent('السلام عليكم مهندس رغدان، نسيت الرقم السري لحسابي ('+(IS_AGENT?'وكيل':'زبون')+')'+(ph?' — رقمي: '+ph:''))}`}
 $('#rPhone').oninput=updForgot;updForgot();
 setMode('login');
+async function askLogout(){if(await ask({title:'تسجيل الخروج',msg:'هل تريد الخروج من حسابك؟',ok:'نعم، خروج',no:'لا',icon:'out'}))logout()}
 function logout(){auth.signOut().finally(()=>location.reload())}
 const ERR={'auth/email-already-in-use':'هذا الرقم مسجّل مسبقاً — اختر "تسجيل الدخول"','auth/invalid-credential':'رقم الهاتف أو الرقم السري غير صحيح','auth/invalid-login-credentials':'رقم الهاتف أو الرقم السري غير صحيح','auth/wrong-password':'الرقم السري غير صحيح','auth/user-not-found':'هذا الرقم غير مسجّل — اختر "حساب جديد"','auth/weak-password':'الرقم السري 6 أحرف أو أرقام على الأقل','auth/too-many-requests':'محاولات كثيرة، انتظر قليلاً ثم حاول','auth/network-request-failed':'تأكد من اتصال الإنترنت','auth/operation-not-allowed':'طريقة الدخول غير مفعّلة في Firebase (Email/Password)'};
 const errMsg=e=>ERR[e&&e.code]||('حدث خطأ: '+((e&&e.code)||e));
 
 auth.onAuthStateChanged(u=>{
   if(!u||u.isAnonymous){if(u)auth.signOut();show('#vRegister');return}
+  if(!String(u.email||'').startsWith(IS_AGENT?'a':'c')){auth.signOut();show('#vRegister');toast(IS_AGENT?'هذا الحساب ليس حساب وكيل':'هذا الحساب ليس حساب زبون',4000);return}
   uid=u.uid;
   db.collection('users').doc(uid).onSnapshot(s=>{
     if(!s.exists){if(busy)return;setMode('complete');show('#vRegister');return}
@@ -441,7 +444,7 @@ function renderCart(){
   <button class="btn" id="checkout">إتمام الطلب</button><button class="btn ghost" id="clearCart">تفريغ السلة</button>`;
   observeImgs($('#cartBox'));
   $('#checkout').onclick=openCheckout;
-  $('#clearCart').onclick=()=>{if(confirm('تفريغ السلة؟')){cart={};save('cart',cart);renderAll()}};
+  $('#clearCart').onclick=async()=>{if(await ask({title:'تفريغ السلة',msg:'هل تريد حذف كل المواد من السلة؟',ok:'نعم، فرّغ السلة',no:'لا',danger:true})){cart={};save('cart',cart);renderAll()}};
 }
 
 /* ---------- تفاصيل المادة ---------- */
@@ -528,20 +531,73 @@ function go(t){document.querySelectorAll('.view').forEach(v=>v.classList.toggle(
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 </script>
 
-<div id="inst" class="hidden" style="position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--acc);border-radius:16px;padding:10px 12px;box-shadow:0 12px 40px rgba(0,0,0,.5);max-width:520px;margin:auto">
-  <img src="agent-192.png" alt="" style="width:44px;height:44px;border-radius:12px">
-  <div style="flex:1;min-width:0"><b style="display:block;font-size:14px">ثبّت تطبيق Raghdan Agent</b><small id="instTxt" style="color:var(--mut);font-size:12px">يفتح مثل التطبيق من الشاشة الرئيسية</small></div>
-  <button id="instBtn" style="background:var(--acc);color:#0b1220;font-weight:800;padding:8px 14px;border-radius:11px">تثبيت</button>
-  <button id="instX" style="color:var(--mut);font-size:20px;padding:0 4px">×</button>
+<style>
+#dlgOv{position:fixed;inset:0;z-index:300;background:rgba(3,6,14,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:22px;opacity:0;pointer-events:none;transition:opacity .2s}
+#dlgOv.on{opacity:1;pointer-events:auto}
+#dlg{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:24px 20px 18px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.6);transform:scale(.92) translateY(10px);transition:transform .22s cubic-bezier(.2,.9,.3,1.2)}
+#dlgOv.on #dlg{transform:none}
+#dlgIc{width:64px;height:64px;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
+#dlgIc svg{width:30px;height:30px}
+#dlg.danger #dlgIc{background:rgba(239,68,68,.15);color:#f87171}
+#dlgT{font-size:19px;font-weight:800;line-height:1.4}
+#dlgM{color:var(--mut);font-size:14px;line-height:1.8;margin-top:6px;white-space:pre-line}
+#dlgIn{width:100%;margin-top:14px;background:var(--card2);border:1px solid var(--line);border-radius:13px;padding:12px 14px;outline:0;min-height:80px;resize:vertical;font:inherit;color:inherit;text-align:right}
+#dlgIn:focus{border-color:var(--acc)}
+#dlgB{display:flex;gap:10px;margin-top:20px}
+#dlgB button{flex:1;padding:14px 10px;border-radius:15px;font-weight:800;font-size:15.5px;min-height:50px;font-family:inherit;cursor:pointer;border:0}
+#dlgOk{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#0b1220}
+#dlg.danger #dlgOk{background:#ef4444;color:#fff}
+#dlgNo{background:var(--card2)!important;color:var(--txt)!important;border:1px solid var(--line)!important}
+</style>
+<div id="dlgOv"><div id="dlg" role="dialog" aria-modal="true"><div id="dlgIc"></div><div id="dlgT"></div><div id="dlgM"></div><textarea id="dlgIn" class="hidden"></textarea><div id="dlgB"><button id="dlgOk"></button><button id="dlgNo"></button></div></div></div>
+<script>
+(function(){
+const IC={q:'<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.3" r=".6" fill="currentColor"/></svg>',
+ up:'<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>',
+ del:'<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+ out:'<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/></svg>',
+ note:'<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/></svg>'};
+let res=null;const ov=document.getElementById('dlgOv'),d=document.getElementById('dlg'),inp=document.getElementById('dlgIn');
+function close(v){ov.classList.remove('on');const r=res;res=null;r&&r(v)}
+document.getElementById('dlgOk').onclick=()=>close(inp.classList.contains('hidden')?true:inp.value);
+document.getElementById('dlgNo').onclick=()=>close(inp.classList.contains('hidden')?false:null);
+ov.onclick=e=>{if(e.target===ov)document.getElementById('dlgNo').click()};
+addEventListener('keydown',e=>{if(!ov.classList.contains('on'))return;if(e.key==='Escape')document.getElementById('dlgNo').click()});
+function open(o,text){if(res)close(text?null:false);
+  d.className=o.danger?'danger':'';document.getElementById('dlgIc').innerHTML=IC[o.icon||(o.danger?'del':'q')];
+  document.getElementById('dlgT').textContent=o.title||'';document.getElementById('dlgM').textContent=o.msg||'';
+  document.getElementById('dlgOk').textContent=o.ok||'نعم';document.getElementById('dlgNo').textContent=o.no||'لا';
+  inp.classList.toggle('hidden',!text);inp.value=o.value||'';inp.placeholder=o.placeholder||'';
+  ov.classList.add('on');setTimeout(()=>(text?inp:document.getElementById('dlgOk')).focus(),60);
+  return new Promise(r=>res=r)}
+window.ask=o=>open(o,false);window.askText=o=>open(o,true);
+})();
+</script>
+
+<div id="inst" class="hidden" style="position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:150;background:var(--card2);border:1px solid var(--acc);border-radius:18px;padding:12px;box-shadow:0 14px 44px rgba(0,0,0,.55);max-width:520px;margin:auto">
+  <div style="display:flex;align-items:center;gap:10px">
+    <img src="agent-192.png" alt="" style="width:48px;height:48px;border-radius:13px;flex:none">
+    <div style="flex:1;min-width:0"><b style="display:block;font-size:14.5px">ثبّت تطبيق Raghdan Agent</b><small id="instTxt" style="color:var(--mut);font-size:12.5px;line-height:1.6;display:block">يفتح مثل التطبيق من الشاشة الرئيسية</small></div>
+    <button id="instX" aria-label="إغلاق" style="color:var(--mut);font-size:22px;padding:0 6px;align-self:flex-start">×</button>
+  </div>
+  <button id="instBtn" class="hidden" style="width:100%;margin-top:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#0b1220;font-weight:800;padding:12px;border-radius:13px;font-size:15px">تثبيت التطبيق</button>
 </div>
 <script>
 if('serviceWorker' in navigator)addEventListener('load',()=>{try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}});
-(function(){try{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone||localStorage.getItem('rg_inst_x'))return}catch(e){}
- const b=document.getElementById('inst');let dp=null;const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
- addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;b.classList.remove('hidden')});
- if(ios){document.getElementById('instTxt').textContent='اضغط زر المشاركة ثم "إضافة إلى الشاشة الرئيسية"';document.getElementById('instBtn').style.display='none';setTimeout(()=>b.classList.remove('hidden'),3000)}
- document.getElementById('instBtn').onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;b.classList.add('hidden')};
- document.getElementById('instX').onclick=()=>{b.classList.add('hidden');try{localStorage.setItem('rg_inst_x','1')}catch(e){}};
+(function(){let st=false;try{st=matchMedia('(display-mode: standalone)').matches||navigator.standalone;if(st||sessionStorage.getItem('rg_inst_x'))return}catch(e){}
+ const b=document.getElementById('inst'),t=document.getElementById('instTxt'),btn=document.getElementById('instBtn');let dp=null;const ua=navigator.userAgent;
+ const ios=/iphone|ipad|ipod/i.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ const inApp=/FBAN|FBAV|Instagram|Line\/|Telegram|Snapchat|TikTok|wv\)/i.test(ua);
+ const show=()=>b.classList.remove('hidden');
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;t.textContent='اضغط الزر ليُضاف التطبيق إلى شاشتك الرئيسية';btn.classList.remove('hidden');show()});
+ addEventListener('appinstalled',()=>b.classList.add('hidden'));
+ setTimeout(()=>{if(dp)return;
+   if(inApp)t.textContent='افتح هذا الرابط في متصفح Chrome (أو Safari في الآيفون) لتثبيت التطبيق';
+   else if(ios)t.textContent=/CriOS|FxiOS|EdgiOS/i.test(ua)?'افتح الرابط في Safari ثم اضغط زر المشاركة ← "إضافة إلى الشاشة الرئيسية"':'اضغط زر المشاركة أسفل الشاشة ← "إضافة إلى الشاشة الرئيسية"';
+   else t.textContent='من قائمة المتصفح ⋮ اختر "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية"';
+   show()},2500);
+ btn.onclick=async()=>{if(!dp)return;dp.prompt();const r=await dp.userChoice;dp=null;if(r&&r.outcome==='accepted')b.classList.add('hidden')};
+ document.getElementById('instX').onclick=()=>{b.classList.add('hidden');try{sessionStorage.setItem('rg_inst_x','1')}catch(e){}};
 })();
 </script>
 </body>
