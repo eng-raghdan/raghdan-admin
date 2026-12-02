@@ -36,6 +36,13 @@ h2{font-size:18px;font-weight:800;margin:6px 2px 10px;display:flex;align-items:c
 @media(min-width:720px){.stats{grid-template-columns:repeat(4,1fr)}}
 .sc{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
 .sc small{color:var(--mut);font-size:12px}.sc b{display:block;font-size:26px;font-weight:800;margin-top:2px}
+.sc[data-go]{cursor:pointer;position:relative;transition:transform .12s,border-color .2s}
+.sc[data-go]:active{transform:scale(.97)}
+.sc[data-go]:after{content:'عرض ‹';position:absolute;left:12px;bottom:10px;font-size:11.5px;color:var(--mut);font-weight:600}
+.sc i{display:block;font-style:normal;font-size:12px;color:var(--mut);margin-top:2px}
+.osum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.osum div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.osum small{display:block;color:var(--mut);font-size:11.5px}.osum b{font-size:17px;direction:ltr;display:block}
 .sc.hl{border-color:var(--acc);background:linear-gradient(135deg,rgba(245,165,36,.14),var(--card))}
 .inp{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;outline:0}
 .inp:focus{border-color:var(--acc)}
@@ -143,6 +150,7 @@ tr.sec td{color:var(--acc2);font-weight:700;background:var(--card2)}
 <section class="view" id="tOrders">
   <h2>الطلبات <span class="note" id="ordCount"></span></h2>
   <div class="chips" id="ordChips"></div>
+  <div class="osum" id="ordSum"></div>
   <input class="inp" id="ordQ" placeholder="بحث بالاسم أو الهاتف أو رقم الطلب" style="margin-bottom:10px">
   <div id="ordList"></div>
 </section>
@@ -318,9 +326,11 @@ function renderHome(){
   const act=[...products.values()].filter(p=>p.active!==false).length;
   const today=new Date();today.setHours(0,0,0,0);
   const todaySales=orders.filter(o=>ms(o.createdAt)>=today.getTime()&&o.status!=='cancelled').reduce((a,o)=>a+(o.total||0),0);
-  $('#stats').innerHTML=`<div class="sc ${nNew?'hl':''}"><small>طلبات جديدة</small><b>${nNew}</b></div><div class="sc"><small>طلبات اليوم</small><b style="font-size:20px;direction:ltr;text-align:right">${fmt(todaySales)}</b></div>
-  <div class="sc"><small>الزبائن</small><b>${users.filter(u=>u.role==='customer').length}</b></div><div class="sc ${pend?'hl':''}"><small>الوكلاء ${pend?`(${pend} بانتظار الموافقة)`:''}</small><b>${users.filter(u=>u.role==='agent').length}</b></div>
-  <div class="sc"><small>المواد المعروضة</small><b>${act}</b></div><div class="sc"><small>إجمالي الطلبات</small><b>${orders.length}</b></div>`;
+  const todayN=orders.filter(o=>ms(o.createdAt)>=today.getTime()).length;
+  const allSum=orders.filter(o=>o.status!=='cancelled').reduce((a,o)=>a+(o.total||0),0);
+  $('#stats').innerHTML=`<div class="sc ${nNew?'hl':''}" data-go="o:new"><small>طلبات جديدة</small><b>${nNew}</b></div><div class="sc" data-go="o:today"><small>طلبات اليوم</small><b style="font-size:20px;direction:ltr;text-align:right">${fmt(todaySales)}</b><i>${todayN} طلب</i></div>
+  <div class="sc" data-go="u:customer"><small>الزبائن</small><b>${users.filter(u=>u.role==='customer').length}</b></div><div class="sc ${pend?'hl':''}" data-go="u:${pend?'pending':'agent'}"><small>الوكلاء ${pend?`(${pend} بانتظار الموافقة)`:''}</small><b>${users.filter(u=>u.role==='agent').length}</b></div>
+  <div class="sc" data-go="p:all"><small>المواد المعروضة</small><b>${act}</b></div><div class="sc" data-go="o:all"><small>إجمالي الطلبات</small><b>${orders.length}</b><i dir="ltr" style="text-align:right">${fmt(allSum)}</i></div>`;
   $('#lastUpd').innerHTML=meta.updatedAt?`${dt(meta.updatedAt)}<br>${meta.fileName?'الملف: '+esc(meta.fileName)+' · ':''}${meta.count?meta.count+' مادة · ':''}${meta.changed!=null?meta.changed+' سعر تغيّر':''}`:'لم تُرفع أسعار بعد';
   $('#homeOrders').innerHTML=orders.slice(0,4).map(orderHTML).join('')||'<p class="note">لا توجد طلبات</p>';
   $('#homeUsers').innerHTML=users.slice(0,4).map(userHTML).join('')||'<p class="note">لا يوجد مسجّلون</p>';
@@ -342,15 +352,23 @@ function orderMsg(o){return `السلام عليكم ${o.name}\nبخصوص طل�
 async function setStatus(id,s){try{await db.collection('orders').doc(id).update({status:s,updatedAt:TS()});toast('✓ تم تحديث الحالة — وصل التنبيه للزبون')}catch(e){toast('خطأ: '+e.code)}}
 async function noteOrder(id){const o=orders.find(x=>x.id===id);const n=await askText({title:'ملاحظة للزبون',msg:'تظهر للزبون داخل طلبه',value:o?.adminNote||'',placeholder:'مثال: الطلب جاهز للتسليم يوم الخميس',ok:'حفظ',no:'إلغاء',icon:'note'});if(n===null)return;await db.collection('orders').doc(id).update({adminNote:n.trim()});toast('✓ تم')}
 async function delOrder(id){if(!await ask({title:'حذف الطلب',msg:'هل تريد حذف هذا الطلب نهائياً؟',ok:'نعم، احذف',no:'لا',danger:true}))return;await db.collection('orders').doc(id).delete();toast('تم الحذف')}
+const dayStart=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
+const ordMatch=(o,k)=>k==='all'||(k==='today'?ms(o.createdAt)>=dayStart():o.status===k);
 function renderOrders(){
-  const cnt=k=>k==='all'?orders.length:orders.filter(o=>o.status===k).length;
-  $('#ordChips').innerHTML=[['all','الكل'],...Object.entries(STAT)].map(([k,v])=>`<button class="chip ${ordF===k?'on':''}" data-k="${k}">${v} (${cnt(k)})</button>`).join('');
+  const cnt=k=>orders.filter(o=>ordMatch(o,k)).length;
+  $('#ordChips').innerHTML=[['all','الكل'],['today','اليوم'],...Object.entries(STAT)].map(([k,v])=>`<button class="chip ${ordF===k?'on':''}" data-k="${k}">${v} (${cnt(k)})</button>`).join('');
   const q=$('#ordQ').value.trim().toLowerCase();
-  let L=orders.filter(o=>ordF==='all'||o.status===ordF);
+  let L=orders.filter(o=>ordMatch(o,ordF));
+  {const live=L.filter(o=>o.status!=='cancelled'),sum=live.reduce((a,o)=>a+(o.total||0),0),done=L.filter(o=>o.status==='done').reduce((a,o)=>a+(o.total||0),0);
+   $('#ordSum').innerHTML=L.length?`<div><small>عدد الطلبات</small><b>${L.length}</b></div><div><small>المبلغ الكلي</small><b style="color:var(--acc2)">${fmt(sum)}</b></div><div><small>المكتمل</small><b style="color:#86efac">${fmt(done)}</b></div>`:''}
   if(q)L=L.filter(o=>(o.name+' '+o.phone+' '+(o.no||'')+' '+(o.shop||'')).toLowerCase().includes(q));
   $('#ordCount').textContent=L.length+' طلب';
   $('#ordList').innerHTML=L.map(orderHTML).join('')||'<p class="note" style="text-align:center;padding:30px">لا توجد طلبات</p>';
 }
+$('#stats').onclick=e=>{const c=e.target.closest('[data-go]');if(!c)return;const[t,v]=c.dataset.go.split(':');
+  if(t==='o'){ordF=v;$('#ordQ').value='';renderOrders();go('tOrders')}
+  else if(t==='u'){uF=v;$('#uQ').value='';renderUsers();go('tUsers')}
+  else if(t==='p'){pSec=v;$('#pQ').value='';renderProducts();go('tProducts')}};
 $('#ordChips').onclick=e=>{const b=e.target.closest('.chip');if(b){ordF=b.dataset.k;renderOrders()}};
 $('#ordQ').oninput=renderOrders;
 
