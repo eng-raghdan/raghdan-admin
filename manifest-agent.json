@@ -3,7 +3,7 @@
   "name": "Raghdan Agent",
   "short_name": "Raghdan Agent",
   "start_url": "./agent.html",
-  "scope": "./",
+  "scope": "./agent.html",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0b1220",

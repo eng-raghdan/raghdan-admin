@@ -3,7 +3,7 @@
   "name": "Raghdan Admin",
   "short_name": "Raghdan Admin",
   "start_url": "./admin.html",
-  "scope": "./",
+  "scope": "./admin.html",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0a0f1c",

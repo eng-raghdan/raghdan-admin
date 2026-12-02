@@ -3,7 +3,7 @@
   "name": "Raghdan Customer",
   "short_name": "Raghdan Customer",
   "start_url": "./customer.html",
-  "scope": "./",
+  "scope": "./customer.html",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0b1220",
