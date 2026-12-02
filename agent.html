@@ -269,7 +269,7 @@ const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(LS(k)));return v?
 const save=(k,v)=>{try{localStorage.setItem(LS(k),JSON.stringify(v))}catch(e){}};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>'$'+Number(n||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const STAT={new:'جديد',confirmed:'تم التأكيد',preparing:'قيد التجهيز',delivering:'قيد التوصيل',done:'مكتمل',cancelled:'ملغي'};
+const STAT={new:'جديد',confirmed:'تم التأكيد',preparing:'قيد التنفيذ',delivering:'قيد التوصيل',done:'مكتمل',cancelled:'ملغي'};
 const dt=t=>{const d=t?.toDate?t.toDate():(t?new Date(t):null);return d?d.toLocaleString('ar-IQ',{dateStyle:'medium',timeStyle:'short'}):'—'};
 const waNum=p=>{p=String(p||'').replace(/\D/g,'');if(p.startsWith('00'))p=p.slice(2);if(p.startsWith('0'))p='964'+p.slice(1);return p};
 
@@ -569,6 +569,14 @@ function go(t){document.querySelectorAll('.view').forEach(v=>v.classList.toggle(
   if(t==='tOrders'){myOrders.forEach(o=>ordSeen[o.id]=o.status);save('ordSeen',ordSeen);renderOrders()}
   if(t==='tAcc')fillAcc();if(t==='tCart'){renderCart()}}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+
+/* فتح واتساب مباشرة من التطبيق (أسرع من صفحة wa.me) */
+(function(){const mob=/android|iphone|ipad|ipod/i.test(navigator.userAgent);if(!mob)return;
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://wa.me/"]');if(!a)return;
+  try{const u=new URL(a.href),ph=u.pathname.replace(/\//g,''),tx=u.searchParams.get('text');
+    const deep='whatsapp://send?'+(ph?'phone='+ph+(tx?'&':''):'')+(tx?'text='+encodeURIComponent(tx):'');
+    e.preventDefault();const t=setTimeout(()=>{if(!document.hidden)window.open(a.href,'_blank')},1800);
+    document.addEventListener('visibilitychange',()=>clearTimeout(t),{once:true});location.href=deep}catch(err){}},true)})();
 </script>
 
 <style>
