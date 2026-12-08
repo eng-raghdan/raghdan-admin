@@ -142,6 +142,11 @@ textarea.inp{min-height:76px;resize:vertical}
 .shlink{display:flex;gap:8px;align-items:center;margin-top:16px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:6px 6px 6px 12px}
 .shlink span{flex:1;min-width:0;direction:ltr;text-align:left;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shlink button{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#0b1220;font-weight:800;border-radius:10px;padding:9px 14px;border:0;font-family:inherit;cursor:pointer;flex:none}
+.bulkhint{font-size:11.5px;color:var(--mut);background:var(--card2);border-radius:8px;padding:3px 7px;align-self:flex-start}.bulkhint b{color:#86efac}
+.bulkok{font-size:12px;color:#86efac;font-weight:700;margin-top:2px}.bulknudge{font-size:12px;color:#fcd34d;margin-top:2px}.bulknudge b{color:#fde68a}
+.tiers{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.tiers div{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center;position:relative}
+.tiers div.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card2))}.tiers small{display:block;color:var(--mut);font-size:12px}.tiers b{font-size:18px}
+.tiers i{position:absolute;top:-9px;left:8px;background:#22c55e;color:#04210f;font-style:normal;font-size:11px;font-weight:800;padding:1px 8px;border-radius:10px}
 .chgd{font-size:11px;color:var(--warn);font-weight:700}
 .logo{overflow:hidden}.logo img{width:100%;height:100%;object-fit:cover;border-radius:inherit;border:3px solid var(--acc)}
 </style>
@@ -354,7 +359,12 @@ function showPending(){
 }
 
 /* ---------- البيانات الحية ---------- */
-function priceOf(id){if(IS_AGENT){const v=aprices.get(id);return v==null?null:v}const p=products.get(id);return p&&p.priceCustomer!=null?p.priceCustomer:null}
+/* سعر الكمية: الزبون يأخذ سعر الوكيل (عمود 20%) إذا طلب أكثر من الحد للمادة الواحدة */
+const bulkQty=()=>{const n=+settings.bulkQty;return n>0?n:10};
+const bulkOn=()=>!IS_AGENT&&settings.bulkOn!==false;
+function bulkPrice(id){const p=products.get(id);return bulkOn()&&p&&p.priceBulk!=null&&p.priceBulk<(p.priceCustomer??Infinity)?p.priceBulk:null}
+function priceOf(id,qty){if(IS_AGENT){const v=aprices.get(id);return v==null?null:v}const p=products.get(id);if(!p||p.priceCustomer==null)return null;
+  const b=bulkPrice(id);return b!=null&&(qty||0)>=bulkQty()?b:p.priceCustomer}
 let chgTimer=null,chgCount=0,chgInCart=0;
 function noteChange(id){chgCount++;changedIds.add(id);if(cart[id])chgInCart++;clearTimeout(chgTimer);chgTimer=setTimeout(()=>{toast(`🔔 تم تحديث أسعار ${chgCount} مادة`+(chgInCart?` — منها ${chgInCart} في سلتك`:''),4500);chgCount=0;chgInCart=0;try{navigator.vibrate&&navigator.vibrate([80,40,80])}catch(e){}},700)}
 
@@ -363,7 +373,7 @@ function startData(){
   db.collection('settings').doc('app').onSnapshot(s=>{settings=s.data()||{};if(!settings.whatsapp)settings.whatsapp='07708791931';
     $('#storeName').textContent=settings.storeName||'مهندس رغدان';
     const n=$('#notice');if(settings.notice){n.textContent=settings.notice;n.classList.remove('hidden')}else n.classList.add('hidden');
-    renderContact();
+    renderContact();if(products.size)renderAll();
   },()=>{});
   db.collection('meta').doc('prices').onSnapshot(s=>{const m=s.data();if(!m?.updatedAt)return;
     $('#updTxt').textContent='آخر تحديث للأسعار: '+dt(m.updatedAt);
@@ -417,6 +427,7 @@ function stepHTML(id){const n=cart[id]||0;return n?`<div class="step"><button da
 function cardHTML(id,p){const pr=priceOf(id);
   return `<div class="pc" data-open="${id}"><div class="ph" data-id="${id}" data-v="${p.imgV||0}">${initials(p.name)}${p.packing?`<span class="pk">${esc(p.packing)}</span>`:''}</div>
   <div class="pb"><div class="pn">${esc(p.name)}</div>${changedIds.has(id)?'<span class="chgd">● سعر محدَّث</span>':''}
+  ${bulkPrice(id)!=null?`<div class="bulkhint">${bulkQty()} قطع فأكثر: <b dir="ltr">${fmt(bulkPrice(id))}</b></div>`:''}
   <div class="pr">${pr!=null?`<span class="price">${fmt(pr)}</span>`:'<span class="price na">السعر عند الطلب</span>'}<span data-stop>${pr!=null?stepHTML(id):''}</span></div></div></div>`}
 function renderList(){
   let items=visible();
@@ -441,7 +452,7 @@ document.addEventListener('click',e=>{
   if(del){e.stopPropagation();setQty(del.dataset.del,0);return}
   const op=e.target.closest('[data-open]');if(op&&!e.target.closest('[data-stop]'))openProduct(op.dataset.open);
 });
-function cartLines(){return Object.entries(cart).map(([id,qty])=>{const p=products.get(id);const pr=priceOf(id);return{id,qty,p,pr,ok:!!p&&p.active!==false&&pr!=null}})}
+function cartLines(){return Object.entries(cart).map(([id,qty])=>{const p=products.get(id);const pr=priceOf(id,qty);const bp=bulkPrice(id);return{id,qty,p,pr,bp,bulk:bp!=null&&pr===bp,ok:!!p&&p.active!==false&&pr!=null}})}
 function updBadge(){const n=Object.values(cart).reduce((a,b)=>a+b,0);const b=$('#cartBdg');b.textContent=n;b.classList.toggle('hidden',!n)}
 function renderCart(){
   const L=cartLines();
@@ -450,7 +461,8 @@ function renderCart(){
   const rows=L.map(l=>{if(l.ok)tot+=l.pr*l.qty;
     return `<div class="ci"><div class="ph th" data-id="${l.id}" data-v="${l.p?.imgV||0}" style="font-size:16px">${initials(l.p?.name)}</div>
     <div class="inf"><b>${esc(l.p?.name||'مادة محذوفة')}</b><small>${esc(l.p?.packing||'')} ${l.ok?'· '+fmt(l.pr):'· <span style="color:var(--bad)">غير متوفرة حالياً</span>'}</small>${changedIds.has(l.id)?'<div class="chgd">● تغيّر السعر — تم التحديث تلقائياً</div>':''}
-    ${l.ok?`<div style="font-weight:800;color:var(--acc2);direction:ltr;text-align:right;margin-top:2px">${fmt(l.pr*l.qty)}</div>`:''}</div>
+    ${l.ok?`<div style="font-weight:800;color:var(--acc2);direction:ltr;text-align:right;margin-top:2px">${fmt(l.pr*l.qty)}</div>`:''}
+    ${l.ok&&l.bulk?`<div class="bulkok">✓ حصلت على سعر الكمية</div>`:''}${l.ok&&!l.bulk&&l.bp!=null?`<div class="bulknudge">أضف ${bulkQty()-l.qty} لتحصل على سعر <b dir="ltr">${fmt(l.bp)}</b> للقطعة</div>`:''}</div>
     ${l.ok?`<div class="step"><button data-inc="${l.id}">+</button><span>${l.qty}</span><button data-dec="${l.id}">−</button></div>`:`<button class="tag" data-del="${l.id}">حذف</button>`}</div>`}).join('');
   $('#cartBox').innerHTML=`<div class="box">${rows}<div class="tot"><span>المجموع</span><span>${fmt(tot)}</span></div><small style="color:var(--mut)">جميع الأسعار بالدولار الأمريكي وتتحدّث تلقائياً</small></div>
   <button class="btn" id="checkout">إتمام الطلب</button><button class="btn ghost" id="clearCart">تفريغ السلة</button>`;
@@ -492,12 +504,13 @@ $('#shareBtn').onclick=$('#shareBtn2').onclick=()=>{$('#sheet').dataset.pid='';s
 function closeSheet(){$('#ov').classList.remove('on');$('#sheet').classList.remove('on');$('#sheet').dataset.pid=''}
 $('#ov').onclick=closeSheet;
 async function openProduct(id,refresh){
-  const p=products.get(id);if(!p)return closeSheet();const pr=priceOf(id);
+  const p=products.get(id);if(!p)return closeSheet();const pr=priceOf(id,cart[id]||0);const bp=bulkPrice(id);
   $('#sheet').dataset.pid=id;
   $('#sheetBody').innerHTML=`<div class="dimg" id="dimg">${initials(p.name)}</div>
   <div class="dname">${esc(p.name)}</div>
   <div class="tags">${p.packing?`<span class="tag">📦 ${esc(p.packing)}</span>`:''}${p.section?`<span class="tag">${esc(p.section)}</span>`:''}${p.category&&p.category!==p.section?`<span class="tag">${esc(p.category)}</span>`:''}</div>
   ${p.description?`<div class="desc"><b>الوظائف والاستخدامات</b>${esc(p.description)}</div>`:''}
+  ${bp!=null?`<div class="tiers"><div class="${(cart[id]||0)>=bulkQty()?'':'on'}"><small>من 1 إلى ${bulkQty()-1}</small><b dir="ltr">${fmt(p.priceCustomer)}</b></div><div class="${(cart[id]||0)>=bulkQty()?'on':''}"><small>${bulkQty()} قطع فأكثر</small><b dir="ltr">${fmt(bp)}</b><i>وفّر ${Math.round((1-bp/p.priceCustomer)*100)}%</i></div></div>`:''}
   <div class="drow">${pr!=null?`<span class="price">${fmt(pr)}</span>`:'<span class="price na">السعر عند الطلب</span>'}${pr!=null?`<div class="step"><button data-inc="${id}">+</button><span>${cart[id]||0}</span><button data-dec="${id}">−</button></div>`:''}</div>
   ${pr!=null?`<button class="btn" onclick="${cart[id]?"closeSheet();go('tCart')":`setQty('${id}',1);toast('✓ أضيفت للسلة',1200)`}">${cart[id]?'الذهاب للسلة':'إضافة إلى السلة'}</button>`:''}`;
   if(!refresh)openSheet();
@@ -525,7 +538,7 @@ async function sendOrder(){
   const name=$('#cName').value.trim(),phone=$('#cPhone').value.trim(),address=$('#cAddr').value.trim(),notes=$('#cNotes').value.trim(),shop=IS_AGENT?$('#cShop').value.trim():'';
   if(name.length<3||phone.replace(/\D/g,'').length<10||!address)return toast('أكمل الاسم والهاتف والعنوان');
   const L=cartLines().filter(l=>l.ok);if(!L.length)return;
-  const items=L.map(l=>({id:l.id,name:l.p.name,packing:l.p.packing||'',qty:l.qty,price:l.pr,total:+(l.pr*l.qty).toFixed(2)}));
+  const items=L.map(l=>({id:l.id,name:l.p.name,packing:l.p.packing||'',qty:l.qty,price:l.pr,total:+(l.pr*l.qty).toFixed(2),...(l.bulk?{bulk:true}:{})}));
   const total=+items.reduce((a,i)=>a+i.total,0).toFixed(2);
   const no=String(Date.now()).slice(-6);
   const b=$('#send');b.disabled=true;b.textContent='جاري الإرسال...';

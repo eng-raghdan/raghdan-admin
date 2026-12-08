@@ -195,7 +195,7 @@ tr.sec td{color:var(--acc2);font-weight:700;background:var(--card2)}
     <label>الورقة (Sheet)</label><select id="mSheet" class="inp"></select>
     <div class="row"><div><label>عمود اسم المادة</label><select id="mName" class="inp colsel"></select></div><div><label>عمود التعبئة</label><select id="mPack" class="inp colsel"></select></div></div>
     <div class="row"><div><label>سعر <b style="color:var(--acc2)">الزبون</b> من عمود</label><select id="mC" class="inp colsel"></select></div><div><label>+ نسبة إضافية %</label><input id="mCp" class="inp" type="number" value="0" inputmode="decimal"></div></div>
-    <div class="row"><div><label>سعر <b style="color:#86efac">الكمية للزبون</b> (أكثر من 10) من عمود</label><select id="mB" class="inp colsel"></select></div><div><label>+ نسبة إضافية %</label><input id="mBp" class="inp" type="number" value="0" inputmode="decimal"></div></div>
+    <div class="row"><div><label>سعر <b style="color:#86efac">الكمية للزبون</b> (10 قطع فأكثر) من عمود</label><select id="mB" class="inp colsel"></select></div><div><label>+ نسبة إضافية %</label><input id="mBp" class="inp" type="number" value="0" inputmode="decimal"></div></div>
     <div class="row"><div><label>سعر <b style="color:#7dd3fc">الوكيل</b> من عمود</label><select id="mA" class="inp colsel"></select></div><div><label>+ نسبة إضافية %</label><input id="mAp" class="inp" type="number" value="0" inputmode="decimal"></div></div>
     <label style="display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--txt)"><span class="sw"><input type="checkbox" id="mHide" checked><i></i></span> إخفاء المواد غير الموجودة في الملف الجديد</label>
     <button class="btn w g" id="previewBtn">معاينة</button>
@@ -219,8 +219,8 @@ tr.sec td{color:var(--acc2);font-weight:700;background:var(--card2)}
     <label>رقم واتساب رغدان</label><input id="sWa" class="inp" dir="ltr" value="07708791931" placeholder="07xxxxxxxxx" inputmode="tel">
     <div style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card2)">
       <label style="display:flex;align-items:center;gap:10px;margin:0;color:var(--txt)"><span class="sw"><input type="checkbox" id="sBulkOn" checked><i></i></span> <b>سعر الكمية للزبون</b></label>
-      <p class="note" style="margin-top:6px">إذا طلب الزبون من نفس المادة أكثر من العدد أدناه، يأخذ سعر الكمية (عمود 20%) بدل سعر الزبون (عمود 25%).</p>
-      <label>أكثر من (عدد القطع للمادة الواحدة)</label><input id="sBulkQty" class="inp" type="number" min="1" inputmode="numeric" dir="ltr" value="10">
+      <p class="note" style="margin-top:6px">إذا طلب الزبون من نفس المادة هذا العدد أو أكثر، يأخذ سعر الكمية (عمود 20%) بدل سعر الزبون (عمود 25%).</p>
+      <label>من عدد قطع (للمادة الواحدة) فأكثر</label><input id="sBulkQty" class="inp" type="number" min="1" inputmode="numeric" dir="ltr" value="10">
     </div>
     <label>إعلان يظهر أعلى قائمة المواد (اختياري)</label><textarea id="sNotice" class="inp" style="min-height:70px" placeholder="مثال: التوصيل مجاني لجميع المحافظات"></textarea>
     <button class="btn w" id="sSave">حفظ الإعدادات</button>
@@ -478,7 +478,7 @@ async function editProduct(id){
   <datalist id="dlSec">${secs.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><datalist id="dlCat">${cats.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
   <div class="row"><div><label>سعر الزبون $</label><input id="eC" class="inp" type="number" step="0.01" inputmode="decimal" dir="ltr" value="${p.priceCustomer??''}"></div>
   <div><label>سعر الوكيل $</label><input id="eA" class="inp" type="number" step="0.01" inputmode="decimal" dir="ltr" value="${id?(aprices.get(id)??''):''}"></div></div>
-  <label>سعر الكمية للزبون $ <span style="font-weight:400">(عند طلب أكثر من الحد — اتركه فارغاً لإلغائه)</span></label><input id="eB" class="inp" type="number" step="0.01" inputmode="decimal" dir="ltr" value="${p.priceBulk??''}">
+  <label>سعر الكمية للزبون $ <span style="font-weight:400">(عند طلب 10 قطع فأكثر — اتركه فارغاً لإلغائه)</span></label><input id="eB" class="inp" type="number" step="0.01" inputmode="decimal" dir="ltr" value="${p.priceBulk??''}">
   <label>وظائف المادة واستخداماتها</label><textarea id="eDesc" class="inp" placeholder="مثال: مادة معالجة للخرسانة تمنع تبخر الماء...&#10;• الاستخدام: ...&#10;• نسبة الاستهلاك: ...">${esc(p.description||'')}</textarea>
   <label style="display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--txt)"><span class="sw"><input type="checkbox" id="eAct" ${p.active!==false?'checked':''}><i></i></span> ظاهرة للزبائن والوكلاء</label>
   <button class="btn w" id="eSave">حفظ</button>${id?`<button class="btn w bad" id="eDel">حذف المادة نهائياً</button>`:''}`;
