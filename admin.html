@@ -178,7 +178,7 @@ tr.sec td{color:var(--acc2);font-weight:700;background:var(--card2)}
   <h2>المواد <button class="btn s" onclick="editProduct()">+ مادة جديدة</button></h2>
   <input class="inp" id="pQ" placeholder="ابحث عن مادة..." style="margin-bottom:8px">
   <div class="chips" id="pChips"></div>
-  <div class="note" style="margin-bottom:8px"><span style="color:var(--acc2)">■</span> سعر الزبون &nbsp; <span style="color:#7dd3fc">■</span> سعر الوكيل</div>
+  <div class="note" style="margin-bottom:8px"><span style="color:var(--acc2)">■</span> سعر الزبون &nbsp; <span style="color:#86efac">■</span> سعر الكمية &nbsp; <span style="color:#7dd3fc">■</span> سعر الوكيل</div>
   <div id="pList"></div>
 </section>
 
@@ -195,6 +195,7 @@ tr.sec td{color:var(--acc2);font-weight:700;background:var(--card2)}
     <label>الورقة (Sheet)</label><select id="mSheet" class="inp"></select>
     <div class="row"><div><label>عمود اسم المادة</label><select id="mName" class="inp colsel"></select></div><div><label>عمود التعبئة</label><select id="mPack" class="inp colsel"></select></div></div>
     <div class="row"><div><label>سعر <b style="color:var(--acc2)">الزبون</b> من عمود</label><select id="mC" class="inp colsel"></select></div><div><label>+ نسبة إضافية %</label><input id="mCp" class="inp" type="number" value="0" inputmode="decimal"></div></div>
+    <div class="row"><div><label>سعر <b style="color:#86efac">الكمية للزبون</b> (أكثر من 10) من عمود</label><select id="mB" class="inp colsel"></select></div><div><label>+ نسبة إضافية %</label><input id="mBp" class="inp" type="number" value="0" inputmode="decimal"></div></div>
     <div class="row"><div><label>سعر <b style="color:#7dd3fc">الوكيل</b> من عمود</label><select id="mA" class="inp colsel"></select></div><div><label>+ نسبة إضافية %</label><input id="mAp" class="inp" type="number" value="0" inputmode="decimal"></div></div>
     <label style="display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--txt)"><span class="sw"><input type="checkbox" id="mHide" checked><i></i></span> إخفاء المواد غير الموجودة في الملف الجديد</label>
     <button class="btn w g" id="previewBtn">معاينة</button>
@@ -216,6 +217,11 @@ tr.sec td{color:var(--acc2);font-weight:700;background:var(--card2)}
   <div class="box">
     <label style="margin-top:0">اسم المتجر (يظهر للزبون والوكيل)</label><input id="sName" class="inp" placeholder="مهندس رغدان">
     <label>رقم واتساب رغدان</label><input id="sWa" class="inp" dir="ltr" value="07708791931" placeholder="07xxxxxxxxx" inputmode="tel">
+    <div style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card2)">
+      <label style="display:flex;align-items:center;gap:10px;margin:0;color:var(--txt)"><span class="sw"><input type="checkbox" id="sBulkOn" checked><i></i></span> <b>سعر الكمية للزبون</b></label>
+      <p class="note" style="margin-top:6px">إذا طلب الزبون من نفس المادة أكثر من العدد أدناه، يأخذ سعر الكمية (عمود 20%) بدل سعر الزبون (عمود 25%).</p>
+      <label>أكثر من (عدد القطع للمادة الواحدة)</label><input id="sBulkQty" class="inp" type="number" min="1" inputmode="numeric" dir="ltr" value="10">
+    </div>
     <label>إعلان يظهر أعلى قائمة المواد (اختياري)</label><textarea id="sNotice" class="inp" style="min-height:70px" placeholder="مثال: التوصيل مجاني لجميع المحافظات"></textarea>
     <button class="btn w" id="sSave">حفظ الإعدادات</button>
   </div>
@@ -335,9 +341,13 @@ function start(){
     firstOrd=false;orders=s.docs.map(d=>({id:d.id,...d.data()}));renderOrders();renderHome();renderUsers()},e=>toast('طلبات: '+e.code)));
   unsubs.push(db.collection('secrets').onSnapshot(s=>{s.docChanges().forEach(c=>{if(c.type==='removed')secrets.delete(c.doc.id);else secrets.set(c.doc.id,c.doc.data())});renderUsers()},()=>{}));
   unsubs.push(db.collection('meta').doc('prices').onSnapshot(s=>{meta=s.data()||{};renderHome()},()=>{}));
-  unsubs.push(db.collection('settings').doc('app').onSnapshot(s=>{settings=s.data()||{};$('#sName').value=settings.storeName||'';$('#sWa').value=settings.whatsapp||'07708791931';$('#sNotice').value=settings.notice||''},()=>{}));
+  unsubs.push(db.collection('settings').doc('app').onSnapshot(s=>{settings=s.data()||{};$('#sName').value=settings.storeName||'';$('#sWa').value=settings.whatsapp||'07708791931';$('#sNotice').value=settings.notice||'';$('#sBulkOn').checked=settings.bulkOn!==false;$('#sBulkQty').value=settings.bulkQty||10},()=>{}));
 }
 
+/* نسخ سعر الوكيل إلى سعر الكمية للمواد القديمة (مرة واحدة) */
+let bfDone=false;async function backfillBulk(){if(bfDone||!products.size||!aprices.size)return;bfDone=true;
+  const L=[...products.entries()].filter(([id,p])=>p.priceBulk===undefined&&aprices.has(id));if(!L.length)return;
+  try{for(let i=0;i<L.length;i+=450){const b=db.batch();L.slice(i,i+450).forEach(([id])=>b.update(db.collection('products').doc(id),{priceBulk:aprices.get(id)}));await b.commit()}}catch(e){bfDone=false}}
 /* ---------- الرئيسية ---------- */
 function renderHome(){
   const nNew=orders.filter(o=>o.status==='new').length, pend=users.filter(u=>u.role==='agent'&&u.status==='pending').length;
@@ -364,7 +374,7 @@ const OI={copy:'<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBo
  note:'<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
  del:'<svg fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>'};
 function orderHTML(o){
-  const items=(o.items||[]).map((i,n)=>`<div class="oi"><div class="oin"><span class="oinum">${n+1}</span><b dir="ltr">${esc(i.name)}</b>${i.packing?`<span class="oipk" dir="ltr">${esc(i.packing)}</span>`:''}</div>
+  const items=(o.items||[]).map((i,n)=>`<div class="oi"><div class="oin"><span class="oinum">${n+1}</span><b dir="ltr">${esc(i.name)}</b>${i.packing?`<span class="oipk" dir="ltr">${esc(i.packing)}</span>`:''}${i.bulk?'<span class="oipk" style="background:#16a34a;color:#fff">سعر الكمية</span>':''}</div>
     <div class="oiv"><div><small>العدد</small><b>${i.qty}</b></div><div><small>السعر</small><b dir="ltr">${fmt(i.price)}</b></div><div><small>المبلغ</small><b dir="ltr" class="oit">${fmt(i.total)}</b></div></div></div>`).join('');
   return `<div class="oc ${o.status==='new'?'isnew':''}"><div class="oh"><div><b>#${esc(o.no||o.id.slice(0,6))} · ${esc(o.name)}</b> <span class="bd ${o.role}">${o.role==='agent'?'وكيل':'زبون'}</span></div><span class="st ${o.status}">${STAT[o.status]||o.status}</span></div>
   <div class="note">${dt(o.createdAt)} · <span dir="ltr">${esc(o.phone)}</span>${o.shop?' · '+esc(o.shop):''}<br>📍 ${esc(o.address)}</div>
@@ -377,7 +387,7 @@ function orderHTML(o){
    <a class="oa" href="tel:${esc(o.phone)}">${OI.call}اتصال</a>
    <button class="oa" onclick="noteOrder('${o.id}')">${OI.note}ملاحظة</button>
    <button class="oa del" onclick="delOrder('${o.id}')">${OI.del}حذف</button></div></div>`}
-function orderText(o){return `🧾 طلب رقم #${o.no||o.id.slice(0,6)}\n👤 ${o.name} (${o.role==='agent'?'وكيل':'زبون'})${o.shop?'\n🏢 '+o.shop:''}\n📞 ${o.phone}\n📍 ${o.address}\n🕒 ${dt(o.createdAt)}\n━━━━━━━━━━━━\n`+(o.items||[]).map((i,n)=>`${n+1}) ${i.name}${i.packing?' — '+i.packing:''}\n   العدد: ${i.qty} × ${fmt(i.price)} = ${fmt(i.total)}`).join('\n')+`\n━━━━━━━━━━━━\n💵 المجموع: ${fmt(o.total)}`+(o.notes?`\n📝 ملاحظات: ${o.notes}`:'')}
+function orderText(o){return `🧾 طلب رقم #${o.no||o.id.slice(0,6)}\n👤 ${o.name} (${o.role==='agent'?'وكيل':'زبون'})${o.shop?'\n🏢 '+o.shop:''}\n📞 ${o.phone}\n📍 ${o.address}\n🕒 ${dt(o.createdAt)}\n━━━━━━━━━━━━\n`+(o.items||[]).map((i,n)=>`${n+1}) ${i.name}${i.packing?' — '+i.packing:''}${i.bulk?' (سعر الكمية)':''}\n   العدد: ${i.qty} × ${fmt(i.price)} = ${fmt(i.total)}`).join('\n')+`\n━━━━━━━━━━━━\n💵 المجموع: ${fmt(o.total)}`+(o.notes?`\n📝 ملاحظات: ${o.notes}`:'')}
 async function copyOrder(id){const o=orders.find(x=>x.id===id);if(!o)return;const t=orderText(o);
   let ok=false;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(t);ok=true}}catch(e){}
   if(!ok){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch(e){}a.remove()}
@@ -446,7 +456,7 @@ function renderProducts(){
   if(q)L=L.filter(([,p])=>(p.name+' '+(p.packing||'')+' '+(p.category||'')).toLowerCase().includes(q));
   $('#pList').innerHTML=L.slice(0,400).map(([id,p])=>`<div class="it ${p.active===false?'off':''}" onclick="editProduct('${id}')"><div class="th" data-id="${id}" data-v="${p.imgV||0}">${esc((p.name||'?').slice(0,2))}</div>
    <div class="inf"><b>${esc(p.name)}</b><small>${esc(p.packing||'')} · ${esc(p.category||p.section||'')}${p.description?' · 📝':''}${p.active===false?' · مخفية':''}</small></div>
-   <div class="pp"><span class="c">${fmt(p.priceCustomer)}</span><span class="a">${fmt(aprices.get(id))}</span></div></div>`).join('')||'<p class="note" style="text-align:center;padding:30px">لا توجد مواد — ارفع ملف الأسعار أو أضف مادة</p>';
+   <div class="pp"><span class="c">${fmt(p.priceCustomer)}</span><span style="color:#86efac;font-weight:700">${fmt(p.priceBulk)}</span><span class="a">${fmt(aprices.get(id))}</span></div></div>`).join('')||'<p class="note" style="text-align:center;padding:30px">لا توجد مواد — ارفع ملف الأسعار أو أضف مادة</p>';
   document.querySelectorAll('#pList [data-v]').forEach(el=>{if(el.dataset.v!=='0')io.observe(el)});
 }
 $('#pChips').onclick=e=>{const b=e.target.closest('.chip');if(b){pSec=b.dataset.s;renderProducts()}};
@@ -468,6 +478,7 @@ async function editProduct(id){
   <datalist id="dlSec">${secs.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><datalist id="dlCat">${cats.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>
   <div class="row"><div><label>سعر الزبون $</label><input id="eC" class="inp" type="number" step="0.01" inputmode="decimal" dir="ltr" value="${p.priceCustomer??''}"></div>
   <div><label>سعر الوكيل $</label><input id="eA" class="inp" type="number" step="0.01" inputmode="decimal" dir="ltr" value="${id?(aprices.get(id)??''):''}"></div></div>
+  <label>سعر الكمية للزبون $ <span style="font-weight:400">(عند طلب أكثر من الحد — اتركه فارغاً لإلغائه)</span></label><input id="eB" class="inp" type="number" step="0.01" inputmode="decimal" dir="ltr" value="${p.priceBulk??''}">
   <label>وظائف المادة واستخداماتها</label><textarea id="eDesc" class="inp" placeholder="مثال: مادة معالجة للخرسانة تمنع تبخر الماء...&#10;• الاستخدام: ...&#10;• نسبة الاستهلاك: ...">${esc(p.description||'')}</textarea>
   <label style="display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--txt)"><span class="sw"><input type="checkbox" id="eAct" ${p.active!==false?'checked':''}><i></i></span> ظاهرة للزبائن والوكلاء</label>
   <button class="btn w" id="eSave">حفظ</button>${id?`<button class="btn w bad" id="eDel">حذف المادة نهائياً</button>`:''}`;
@@ -485,15 +496,15 @@ async function saveProduct(id){
   const isNew=!id;if(!id)id=makeId(name,packing);
   if(isNew&&products.has(id))return toast('هذه المادة بنفس التعبئة موجودة مسبقاً');
   const old=products.get(id)||{};
-  const pc=pnum($('#eC').value),pa=pnum($('#eA').value);
-  const d={name,packing,section:$('#eSec').value.trim(),category:$('#eCat').value.trim(),priceCustomer:pc,description:$('#eDesc').value.trim(),active:$('#eAct').checked,updatedAt:TS()};
+  const pc=pnum($('#eC').value),pa=pnum($('#eA').value),pb=pnum($('#eB').value);
+  const d={name,packing,section:$('#eSec').value.trim(),category:$('#eCat').value.trim(),priceCustomer:pc,priceBulk:pb,description:$('#eDesc').value.trim(),active:$('#eAct').checked,updatedAt:TS()};
   if(isNew){d.order=1e6+products.size;d.src='manual'}
   const b=db.batch();
   if(newImg){d.imgV=Date.now();b.set(db.collection('productImages').doc(id),{d:newImg})}
   else if(removeImg){d.imgV=0;b.delete(db.collection('productImages').doc(id))}
   b.set(db.collection('products').doc(id),d,{merge:true});
   b.set(db.collection('agentPrices').doc(id),{price:pa,updatedAt:TS()},{merge:true});
-  const changed=(old.priceCustomer??null)!==pc||(aprices.get(id)??null)!==pa;
+  const changed=(old.priceCustomer??null)!==pc||(old.priceBulk??null)!==pb||(aprices.get(id)??null)!==pa;
   if(changed)b.set(db.collection('meta').doc('prices'),{updatedAt:TS(),by:'manual'},{merge:true});
   $('#eSave').disabled=true;
   try{await b.commit();toast(changed?'✓ تم الحفظ — وصل السعر الجديد للزبائن والوكلاء':'✓ تم الحفظ');closeSheet()}catch(e){toast('خطأ: '+e.code);$('#eSave').disabled=false}
@@ -508,8 +519,9 @@ function makeId(name,pack){const s=norm(name)+'|'+norm(pack).replace(/\s/g,'');l
 let WB=null,FNAME='',PARSED=null;
 const LET='ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 document.querySelectorAll('.colsel').forEach(s=>s.innerHTML=LET.map((l,i)=>`<option value="${i}">${l}</option>`).join(''));
-const savedMap=JSON.parse(localStorage.getItem('rg_map')||'null')||{n:0,p:1,c:7,a:6,cp:0,ap:0};
-$('#mName').value=savedMap.n;$('#mPack').value=savedMap.p;$('#mC').value=savedMap.c;$('#mA').value=savedMap.a;$('#mCp').value=savedMap.cp;$('#mAp').value=savedMap.ap;
+/* الافتراضي: الزبون H (25%) — الكمية G (20%) — الوكيل C (بغداد) */
+const savedMap=JSON.parse(localStorage.getItem('rg_map3')||'null')||{n:0,p:1,c:7,b:6,a:2,cp:0,bp:0,ap:0};
+$('#mName').value=savedMap.n;$('#mPack').value=savedMap.p;$('#mC').value=savedMap.c;$('#mB').value=savedMap.b;$('#mA').value=savedMap.a;$('#mCp').value=savedMap.cp;$('#mBp').value=savedMap.bp;$('#mAp').value=savedMap.ap;
 $('#xfile').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   if(typeof XLSX==='undefined')return toast('مكتبة Excel لم تُحمَّل — تأكد من الإنترنت');
@@ -528,22 +540,22 @@ $('#previewBtn').onclick=doPreview;
 function num(v){if(v==null)return null;if(typeof v==='number')return isFinite(v)?v:null;const s=String(v).replace(/[,\s$]/g,'');if(!s||/^-+$/.test(s))return null;const n=parseFloat(s);return isFinite(n)?n:null}
 function parse(){
   const rows=XLSX.utils.sheet_to_json(WB.Sheets[$('#mSheet').value],{header:1,defval:null,raw:true});
-  const m={n:+$('#mName').value,p:+$('#mPack').value,c:+$('#mC').value,a:+$('#mA').value,cp:+$('#mCp').value||0,ap:+$('#mAp').value||0};
-  localStorage.setItem('rg_map',JSON.stringify(m));
+  const m={n:+$('#mName').value,p:+$('#mPack').value,c:+$('#mC').value,b:+$('#mB').value,a:+$('#mA').value,cp:+$('#mCp').value||0,bp:+$('#mBp').value||0,ap:+$('#mAp').value||0};
+  localStorage.setItem('rg_map3',JSON.stringify(m));
   let start=0;for(let i=0;i<Math.min(rows.length,40);i++){const c=norm((rows[i]||[])[m.n]);if(c.includes('item')||c.includes('اسم المادة')||c==='name'){start=i+1;break}}
   const items=new Map();let section='',category='',prevHeader=false,order=0;
   for(let i=start;i<rows.length;i++){
     const r=rows[i]||[];const name=String(r[m.n]??'').replace(/\s+/g,' ').trim();
     if(!name||/^-+$/.test(name)){prevHeader=false;continue}
     const pack=String(r[m.p]??'').replace(/\s+/g,' ').trim();
-    const c0=num(r[m.c]),a0=num(r[m.a]);
-    const pc=c0==null?null:r2(c0*(1+m.cp/100)),pa=a0==null?null:r2(a0*(1+m.ap/100));
-    if(!pack&&pc==null&&pa==null){ // سطر عنوان قسم/فئة
+    const c0=num(r[m.c]),a0=num(r[m.a]),b0=num(r[m.b]);
+    const pc=c0==null?null:r2(c0*(1+m.cp/100)),pa=a0==null?null:r2(a0*(1+m.ap/100)),pb=b0==null?null:r2(b0*(1+m.bp/100));
+    if(!pack&&pc==null&&pa==null&&pb==null){ // سطر عنوان قسم/فئة
       if(prevHeader)section=category;
       category=name;if(!section)section=name;prevHeader=true;continue}
     prevHeader=false;
     const id=makeId(name,pack);
-    items.set(id,{id,name,packing:pack,section,category,priceCustomer:pc,priceAgent:pa,order:order++});
+    items.set(id,{id,name,packing:pack,section,category,priceCustomer:pc,priceBulk:pb,priceAgent:pa,order:order++});
   }
   return [...items.values()];
 }
@@ -553,16 +565,16 @@ function doPreview(){
   const box=$('#prevBox');box.classList.remove('hidden');
   if(!PARSED.length){box.innerHTML='<b>لم يتم العثور على مواد</b><p class="note">تأكد من اختيار الأعمدة الصحيحة</p>';return}
   const ids=new Set(PARSED.map(x=>x.id));
-  let nNew=0,nCh=0;PARSED.forEach(x=>{const o=products.get(x.id);if(!o)nNew++;else if(o.priceCustomer!==x.priceCustomer||(aprices.get(x.id)??null)!==x.priceAgent)nCh++});
+  let nNew=0,nCh=0;PARSED.forEach(x=>{const o=products.get(x.id);if(!o)nNew++;else if(o.priceCustomer!==x.priceCustomer||(o.priceBulk??null)!==x.priceBulk||(aprices.get(x.id)??null)!==x.priceAgent)nCh++});
   const missing=[...products.entries()].filter(([id,p])=>!ids.has(id)&&p.src!=='manual'&&p.active!==false).length;
   let lastH='';
-  const rowsH=PARSED.map(x=>{const o=products.get(x.id);const oc=o?.priceCustomer,oa=aprices.get(x.id);
+  const rowsH=PARSED.map(x=>{const o=products.get(x.id);const oc=o?.priceCustomer,ob=o?.priceBulk,oa=aprices.get(x.id);
     const cls=(n,o)=>o==null||n==null||n===o?'':n>o?'up':'down';
     const h=x.section+(x.category&&x.category!==x.section?' › '+x.category:'');
-    const head=h!==lastH?`<tr class="sec"><td colspan="4">${esc(h)}</td></tr>`:'';lastH=h;
-    return head+`<tr><td class="l">${esc(x.name)}${o?'':' <span class="bd approved">جديد</span>'}</td><td class="l">${esc(x.packing)}</td><td class="l ${cls(x.priceCustomer,oc)}">${fmt(x.priceCustomer)}</td><td class="l ${cls(x.priceAgent,oa)}">${fmt(x.priceAgent)}</td></tr>`}).join('');
+    const head=h!==lastH?`<tr class="sec"><td colspan="5">${esc(h)}</td></tr>`:'';lastH=h;
+    return head+`<tr><td class="l">${esc(x.name)}${o?'':' <span class="bd approved">جديد</span>'}</td><td class="l">${esc(x.packing)}</td><td class="l ${cls(x.priceCustomer,oc)}">${fmt(x.priceCustomer)}</td><td class="l ${cls(x.priceBulk,ob)}">${fmt(x.priceBulk)}</td><td class="l ${cls(x.priceAgent,oa)}">${fmt(x.priceAgent)}</td></tr>`}).join('');
   box.innerHTML=`<b>المعاينة</b><div class="stats" style="margin:10px 0"><div class="sc"><small>مواد في الملف</small><b>${PARSED.length}</b></div><div class="sc"><small>مواد جديدة</small><b>${nNew}</b></div><div class="sc hl"><small>أسعار ستتغير</small><b>${nCh}</b></div><div class="sc"><small>ستُخفى (غير موجودة)</small><b>${$('#mHide').checked?missing:0}</b></div></div>
-  <div class="tw"><table><thead><tr><th>المادة</th><th>التعبئة</th><th>زبون</th><th>وكيل</th></tr></thead><tbody>${rowsH}</tbody></table></div>
+  <div class="tw"><table><thead><tr><th>المادة</th><th>التعبئة</th><th>زبون</th><th>كمية</th><th>وكيل</th></tr></thead><tbody>${rowsH}</tbody></table></div>
   <p class="note" style="margin-top:8px"><span class="up">■ ارتفاع</span> &nbsp; <span class="down">■ انخفاض</span> — الصور والوظائف المضافة سابقاً تبقى كما هي.</p>
   <div class="prog hidden" id="prog"><i></i></div>
   <button class="btn w" id="pubBtn">✓ اعتماد ونشر الأسعار للزبائن والوكلاء</button>`;
@@ -570,13 +582,13 @@ function doPreview(){
 }
 async function publish(){
   if(!PARSED?.length)return;
-  {let nN=0,nC=0;PARSED.forEach(x=>{const o=products.get(x.id);if(!o)nN++;else if(o.priceCustomer!==x.priceCustomer||(aprices.get(x.id)??null)!==x.priceAgent)nC++});
+  {let nN=0,nC=0;PARSED.forEach(x=>{const o=products.get(x.id);if(!o)nN++;else if(o.priceCustomer!==x.priceCustomer||(o.priceBulk??null)!==x.priceBulk||(aprices.get(x.id)??null)!==x.priceAgent)nC++});
   if(!await ask({title:'هل تريد رفع أسعار جديدة؟',msg:`${PARSED.length} مادة في الملف\n${nC} سعر سيتغيّر · ${nN} مادة جديدة\nستصل الأسعار للزبائن والوكلاء فوراً`,ok:'نعم، انشر الأسعار',no:'لا',icon:'up'}))return;}
   const btn=$('#pubBtn');btn.disabled=true;btn.textContent='جاري النشر...';$('#prog').classList.remove('hidden');
   const ops=[];const ids=new Set();let changed=0;
   PARSED.forEach(x=>{ids.add(x.id);const o=products.get(x.id);
-    if(!o||o.priceCustomer!==x.priceCustomer||(aprices.get(x.id)??null)!==x.priceAgent)changed++;
-    ops.push(['set','products',x.id,{name:x.name,packing:x.packing,section:x.section,category:x.category,order:x.order,priceCustomer:x.priceCustomer,active:true,src:'sheet',updatedAt:TS()}]);
+    if(!o||o.priceCustomer!==x.priceCustomer||(o.priceBulk??null)!==x.priceBulk||(aprices.get(x.id)??null)!==x.priceAgent)changed++;
+    ops.push(['set','products',x.id,{name:x.name,packing:x.packing,section:x.section,category:x.category,order:x.order,priceCustomer:x.priceCustomer,priceBulk:x.priceBulk,active:true,src:'sheet',updatedAt:TS()}]);
     ops.push(['set','agentPrices',x.id,{price:x.priceAgent,updatedAt:TS()}]);});
   if($('#mHide').checked)products.forEach((p,id)=>{if(!ids.has(id)&&p.src!=='manual'&&p.active!==false)ops.push(['upd','products',id,{active:false}])});
   try{
@@ -596,7 +608,7 @@ $('#pwBtn').onclick=async()=>{const o=$('#pwOld').value,n=$('#pwNew').value,n2=$
     $('#pwOld').value=$('#pwNew').value=$('#pwNew2').value='';toast('✓ تم تغيير الرقم السري',3500)}
   catch(e){toast(e.code==='auth/wrong-password'||e.code==='auth/invalid-credential'||e.code==='auth/invalid-login-credentials'?'الرقم السري الحالي غير صحيح':'تعذّر التغيير: '+e.code)}
   b.disabled=false};
-$('#sSave').onclick=async()=>{try{await db.collection('settings').doc('app').set({storeName:$('#sName').value.trim(),whatsapp:$('#sWa').value.trim(),notice:$('#sNotice').value.trim()},{merge:true});toast('✓ تم الحفظ')}catch(e){toast('خطأ: '+e.code)}};
+$('#sSave').onclick=async()=>{try{await db.collection('settings').doc('app').set({storeName:$('#sName').value.trim(),whatsapp:$('#sWa').value.trim(),notice:$('#sNotice').value.trim(),bulkOn:$('#sBulkOn').checked,bulkQty:Math.max(1,parseInt($('#sBulkQty').value)||10)},{merge:true});toast('✓ تم الحفظ')}catch(e){toast('خطأ: '+e.code)}};
 $('#cleanBtn').onclick=async()=>{const lim=Date.now()-60*864e5;const L=orders.filter(o=>['done','cancelled'].includes(o.status)&&ms(o.createdAt)<lim);
   if(!L.length)return toast('لا توجد طلبات قديمة');if(!await ask({title:'تنظيف الطلبات',msg:`هل تريد حذف ${L.length} طلب مكتمل أو ملغي أقدم من 60 يوماً؟`,ok:'نعم، احذف',no:'لا',danger:true}))return;
   for(let i=0;i<L.length;i+=450){const b=db.batch();L.slice(i,i+450).forEach(o=>b.delete(db.collection('orders').doc(o.id)));await b.commit()}toast('✓ تم التنظيف')};
